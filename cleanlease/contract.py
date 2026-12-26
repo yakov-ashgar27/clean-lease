@@ -101,10 +101,18 @@ ROLES = [(r"\b(ו|ש|כש)?(ה|ל|ב|מ)?(?:בעלי? ה(?:דירה|בית|נכ�
          (r"\b(ו|ש|כש)?(ה|ל|ב|מ)?(?:משכירה|משכירים)\b", "משכיר")]
 
 
+# "בעלת הדירה תחליט" ו"השוכרים ישלמו" הופכים ל"המשכיר יחליט" ו"השוכר ישלם". רק פעלים שמופיעים בחוזי שכירות.
+FEM = re.compile(r"\b(ו|ש|כש)?ת(רצה|חליט|ודיע|בדוק|נכה|חזיר|תקן|מכור|בקש|דרוש|חלט|ממש|בטל|חתום|אשר|עביר|מסור)\b")
+PLURAL = re.compile(r"\b(ו|ש|כש)?י(שלמ|תקנ|חזיר|מסר|ודיע|בטח|שתתפ|ממנ|רכש|פנ|דאג|בצע)ו\b")
+FINAL = {"שלמ": "שלם", "תקנ": "תקן", "מסר": "מסור", "שתתפ": "שתתף", "ממנ": "ממן", "רכש": "רכוש", "פנ": "פנה"}
+
+
 def canonical(t: str) -> str:
     """מאחד כינויים של הצדדים ("בעל הדירה", "הדייר") למונחי החוק, כדי שהבדיקות לא יהיו תלויות בניסוח."""
     for pat, role in ROLES:
         t = re.sub(pat, lambda m: (m.group(1) or "") + ((m.group(2) or "ה")) + role, t)
+    t = FEM.sub(lambda m: f"{m[1] or ''}י{m[2]}", t)
+    t = PLURAL.sub(lambda m: f"{m[1] or ''}י{FINAL.get(m[2], m[2])}", t)
     return re.sub(r"\bלהמשכיר\b", "למשכיר", t)
 
 
@@ -119,7 +127,7 @@ def split_clauses(text: str) -> list[Clause]:
             out.append(Clause(len(out) + 1, label or "", t))
 
     numbered = sum(bool(HEAD.match(x) or SUB.match(x)) for x in lines) >= 3
-    last = 0
+    last, signed = 0, False
     for ln in lines:
         m = re.match(r"(\d{1,2})([.)]?)\s+(?=[א-ת])", ln)          # OCR מפיל לפעמים ספרה או נקודה: אחרי 9 מופיע "0."
         if m and last and int(m[1]) != last + 1 and m[2] and int(m[1]) == (last + 1) % 10 and last >= 9:
@@ -131,6 +139,13 @@ def split_clauses(text: str) -> list[Clause]:
         if re.match(r"(?:ו?לראיה|_{4,}|חתימות|חתימת (?:ה|ו)?(?:משכיר|שוכר|צד|ערב|עד|מאשר))", ln):      # שורת החתימה אינה חלק מהסעיף האחרון
             flush()
             cur, label = [], ""
+        if signed:
+            cur.append(ln)
+            continue
+        if last and re.match(r"(?:תאריך|ה?(?:משכיר|שוכר)(?:ה|ים|ות)?|בעלת? ה(?:דירה|בית|נכס))\s*:", ln):       # "המשכיר: שם" אחרי הסעיפים הוא בלוק החתימות
+            flush()
+            cur, label, signed = [ln], "", True
+            continue
         m = SUB.match(ln) or HEAD.match(ln)
         if m or not ln or not numbered:
             if m or cur and (not ln or not numbered):
@@ -182,18 +197,21 @@ def extract_facts(clauses: list[Clause]) -> Facts:
                 (re.search(NUM_RE + r"\s*" + ILS, t) if re.search(r"חודש", t) else None)
             if m and num(m.group(1)) >= 300:
                 f.rent = num(m.group(1))
-        if re.search(r"תקופת ה?שכירות|לתקופה|תקופה", t) and not re.search(r"אופציה|ברירה|הארכ", t):
+        if re.search(r"תקופת ה?שכירות|לתקופה|תקופה", t):
+            term = t
             ds = [d for d in map(_date, re.findall(DATE, t)) if d]
-            if len(ds) >= 2 and not f.end:
+            if re.search(r"אופציה|ברירה|הארכ", t) and (f.months or f.start or len(ds) < 2):      # תאריכי ההארכה אינם תקופת השכירות
+                ds, term = [], ""
+            if len(ds) >= 2 and ds[1] > ds[0] and not f.end:
                 f.start, f.end = ds[0], ds[1]
             elif ds and not f.start:
                 f.start = ds[0]
-            m = re.search(r"(?:תקופ\w+|למשך|בת|של)[^.\d]{0,25}?" + NUM_RE + r"\s*חודשים", t)
+            m = re.search(r"(?:תקופ\w+|למשך|בת|של)[^.\d]{0,25}?" + NUM_RE + r"\s*חודשים", term)
             if m and not f.months:
                 f.months = num(m.group(1))
-            elif not f.months and re.search(r"(?:של|בת|למשך|היא|הינה|תהיה)\s+שנה", t):
+            elif not f.months and re.search(r"(?:של|בת|למשך|היא|הינה|תהיה)\s+שנה", term):
                 f.months = 12
-            elif not f.months and re.search(r"(?:של|בת|למשך|היא|הינה|תהיה)\s+שנתיים", t):
+            elif not f.months and re.search(r"(?:של|בת|למשך|היא|הינה|תהיה)\s+שנתיים", term):
                 f.months = 24
         if re.search(r"(?<!א)צמוד|הצמדה|מדד", t):
             f.linked = True

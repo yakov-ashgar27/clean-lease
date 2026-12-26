@@ -14,11 +14,11 @@ from cleanlease import agent, llm, tools
 from cleanlease.checks import Finding, non_waivable
 from cleanlease.contract import canonical, extract_facts, fix_pdf, split_clauses
 from cleanlease.corpus import CHUNKERS, section_map, other_laws
-from cleanlease.evaluation import metrics
+from cleanlease.evaluation import metrics, pr_curve
 from cleanlease.mcp_server import ToolBox
 from cleanlease.retrieval import Retriever, rrf
 from cleanlease.server import app
-from cleanlease.text import stem, tokens
+from cleanlease.text import grams, stem, tokens
 
 PROBLEM = (ROOT / "web/samples/problem.txt").read_text("utf-8")
 CLEAN = (ROOT / "web/samples/clean.txt").read_text("utf-8")
@@ -193,7 +193,7 @@ def test_server():
     assert c.post("/api/extract", files={"file": ("a.pdf", b"broken")}).status_code == 422
     assert c.post("/api/extract", files={"file": ("a.txt", b"x" * (8 * 1024 * 1024 + 1))}).status_code == 413
     lab = c.get("/api/lab", params={"q": "פיקדון"}).json()
-    assert set(lab["models"]) == {"tfidf", "bm25", "lsa", "full"}
+    assert set(lab["models"]) == {"tfidf", "bm25", "lsa", "ngram", "full"}
     assert c.post("/api/metrics", json={"ranked": ["25", "17"], "relevant": ["25"]}).json()["P@1"] == 1
     assert c.get("/../cleanlease/llm.py").status_code == 404
 
@@ -212,3 +212,30 @@ def test_external_clauses():
     import run_external
     r = run_external.summary(asyncio.run(run_external.run(brain=False)))
     assert r["found"] == 12 and r["false_alarms"] == 0
+
+
+def test_installed_app_updates_itself():
+    c = TestClient(app)
+    js = c.get("/sw.js")
+    v = c.get("/api/health").json()["version"]
+    assert f"shell-{v}" in js.text and "__" not in js.text and js.headers["cache-control"] == "no-cache"
+    for path in json.loads(js.text.split("SHELL = ")[1].split(";")[0]):
+        r = c.get(path)
+        assert r.status_code == 200 and r.headers["x-app"] == "clean-lease" and r.headers["cache-control"] == "no-cache"
+    for shot in c.get("/manifest.webmanifest").json()["screenshots"]:
+        assert c.get("/" + shot["src"]).status_code == 200
+
+
+def test_lab_explains_the_final_score():
+    c = TestClient(app)
+    r = c.get("/api/lab", params={"q": "בעל הבית החליף לי מנעול"}).json()
+    top = r["models"]["full"][0]
+    assert top["id"] == "19 לחוק המקרקעין" and sum(top["parts"].values()) == pytest.approx(top["score"], abs=0.01)
+    flat = c.get("/api/lab", params={"q": "פיקדון", "k1": 0, "b": 0}).json()["models"]["bm25"]
+    assert flat != c.get("/api/lab", params={"q": "פיקדון"}).json()["models"]["bm25"]
+    assert c.get("/api/lab", params={"q": "פיקדון", "b": 2}).status_code == 422
+
+
+def test_grams_and_curve():
+    assert grams("מנעול")[0] == "_מנ" and set(grams("מנעול")) & set(grams("מנעולים"))
+    assert pr_curve(["a", "x", "b"], {"a": 2, "b": 1}) == [1] * 6 + [pytest.approx(2 / 3)] * 5

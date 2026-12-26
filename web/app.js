@@ -17,9 +17,19 @@ function route() {
 }
 addEventListener("hashchange", route);
 
+/* השרת החינמי נרדם אחרי 15 דקות בלי שימוש, ומתעורר תוך כדקה. עד אז מסבירים ומנסים שוב. */
+const WAKING = "השרת מתעורר, זה יכול לקחת עד דקה…";
+function bar(text, button) { const b = $("#bar"), k = $("button", b); b.hidden = !text; $("span", b).textContent = text || ""; k.hidden = !button; k.onclick = button || null; }
 async function api(url, opt) {
-  let r;
-  try { r = await fetch(url, opt); } catch { throw new Error("אין חיבור לשרת. בדקו את האינטרנט ונסו שוב."); }
+  let r; const slow = setTimeout(() => bar(WAKING), 5000);
+  try {
+    for (let i = 0; ; i++) {
+      try { r = await fetch(url, opt); } catch { throw new Error("אין חיבור לשרת. בדקו את האינטרנט ונסו שוב."); }
+      if (r.headers.get("x-app")) break;                    // התשובה הגיעה מהאפליקציה ולא ממסך ההמתנה
+      if (i > 20) throw new Error("השרת לא התעורר. נסו שוב בעוד דקה.");
+      bar(WAKING); await sleep(4000);
+    }
+  } finally { clearTimeout(slow); if ($("#bar span").textContent === WAKING) bar(""); }
   if (!r.ok) { let d; try { d = (await r.json()).detail; } catch { } throw new Error(typeof d === "string" ? d : r.status === 422 ? "הטקסט קצר או ארוך מדי." : "משהו השתבש בשרת. נסו שוב."); }
   return r;
 }
@@ -34,7 +44,7 @@ function house(items, live) {
 }
 const words = (h, p, extra = "") => $("#words").innerHTML = `<h1 tabindex="-1">${h}</h1><p id="now" role="status">${p}</p>${extra}`;
 function idle() {
-  $("#scene").className = "day"; $("#report").hidden = true; $("#intake").hidden = false;
+  $("#scene").className = "day"; $("#report").hidden = true; $("#intake").hidden = $("#get").hidden = false; last = null; if (standalone()) $("#get").hidden = true;
   words("לפני שנכנסים לדירה, בודקים את החוזה", "מעלים חוזה שכירות, והסוכן משווה כל סעיף לחוק ומציע נוסח מתוקן.");
   house(["", "open ok", "", "", "open ok", "", "open attention", "", "", "", "open ok", "open void"]);
 }
@@ -64,7 +74,7 @@ async function analyze() {
   const text = $("#text").value.trim();
   if (text.length < 20) return say("צריך להעלות חוזה או להדביק טקסט.");
   busy = true; say(""); contract = text;
-  $("#intake").hidden = true; $("#report").hidden = true; $("#scene").className = "night";
+  $("#intake").hidden = $("#get").hidden = $("#report").hidden = true; $("#scene").className = "night";
   words("הסוכן עובר מחלון לחלון", "קורא את החוזה…"); scrollTo(0, 0); $("#words h1").focus({ preventScroll: true });
   const st = { steps: {}, llm: null, critic: null };
   try {
@@ -114,7 +124,7 @@ function report(st, tab) {
   const clean = st.start.clauses.filter(c => level(c.id) === "ok").length;
   st.start.clauses.forEach(c => light(c.id, level(c.id)));
   words(v ? "עוד לא חותמים" : a ? "כמעט אפשר לחתום" : "לא נמצאו בעיות בחוזה", v ? "יש סעיפים שמנוגדים לחוק. לחצו על חלון כדי לראות מה כתוב בו." : a ? "כדאי לתקן כמה סעיפים לפני החתימה." : "ייתכן שיש סעיפים שהמערכת לא מכירה, אז קראו שוב לפני החתימה.",
-    `<ul class="count"><li class="void"><b>${v}</b>מנוגדים לחוק</li><li class="attention"><b>${a}</b>כדאי לתקן</li><li class="ok"><b>${clean}</b>תקינים</li></ul>`);
+    `<ul class="count"><li class="void"><b>${v}</b>מנוגדים לחוק</li><li class="attention"><b>${a}</b>כדאי לתקן</li><li class="ok"><b>${clean}</b>בלי הערות</li></ul>`);
   const T = [["issues", `ממצאים (${d.findings.length})`], ["doc", "החוזה המלא"], ...(d.deadlines.length ? [["dates", "תאריכים"]] : []), ...(d.message ? [["letter", "הודעה למשכיר"]] : [])];
   $("#report").innerHTML = `<div class="tabs" role="tablist">${T.map(([k, t]) => `<button role="tab" id="t-${k}" aria-controls="p-${k}">${t}</button>`).join("")}</div>
   <div class="pane" id="p-issues" role="tabpanel" aria-labelledby="t-issues">${st.start.applies ? "" : `<p class="note">${esc(st.start.reason)}</p>`}${st.llm?.error ? `<p class="note">${esc(st.llm.error)}</p>` : ""}
@@ -132,7 +142,7 @@ function report(st, tab) {
   $("#house").onclick = e => { const w = e.target.closest("[data-c]"); if (!w || busy) return; const i = d.findings.findIndex(f => f.clause == w.dataset.c); if (i >= 0) { open("issues"); jump($("#f-" + i)); } else { open("doc"); jump($("#c-" + w.dataset.c)); } };
   $("#p-doc").onclick = e => { if (e.target.dataset.i) { e.preventDefault(); open("issues"); jump($("#f-" + e.target.dataset.i)); } };
   $("#p-issues").onclick = e => { if (e.target.dataset.fix) copy(d.findings[e.target.dataset.fix].fix, e.target); };
-  $("#again").onclick = () => { $("#text").value = ""; $("#text").rows = 5; idle(); scrollTo(0, 0); };
+  $("#again").onclick = () => { if (fresh) return location.reload(); $("#text").value = ""; $("#text").rows = 5; idle(); scrollTo(0, 0); };
   $("#print").onclick = () => { $$("#report details").forEach(x => x.open = true); print(); };
   $("#copy").onclick = e => copy(d.message, e.target); $("#ics").onclick = () => ics(d.deadlines);
 }
@@ -166,17 +176,34 @@ async function askQ() {
 }
 
 /* ---- מעבדת אחזור ---- */
-const MODEL = { full: "המערכת", tfidf: "TF-IDF", bm25: "BM25", lsa: "וקטורי" };
+const MODEL = { full: "המערכת", tfidf: "TF-IDF", bm25: "BM25", lsa: "וקטורי", ngram: "תלת־אות" };
+const PART = [["rrf", "RRF", "s1"], ["coverage", "כיסוי מונחים", "s2"], ["title", "התאמה לכותרת", "s3"], ["special", "עדיפות לדיני דירות", "s4"]];
+const bm = { k1: 1.4, b: 0.6 };
 $("#lform").onsubmit = e => { e.preventDefault(); lab(); };
+const labData = () => api(`/api/lab?q=${encodeURIComponent($("#lq").value.trim())}&k1=${bm.k1}&b=${bm.b}`).then(r => r.json());
+const table = (head, rows, cls = () => "") => `<div class="card scroll"><table><thead><tr>${head.map((h, i) => `<th class="${i ? "num" : ""}">${h}`).join("")}</thead><tbody>${rows.map((r, j) => `<tr class="${cls(j)}">${r.map((c, i) => `<td class="${i ? "num" : ""}">${c}`).join("")}`).join("")}</tbody></table></div>`;
+const step = (n, h, p, body) => `<section class="step"><h2><span class="no">${n}</span>${h}</h2><p class="lead">${p}</p>${body}</section>`;
 async function lab() {
   const o = $("#labout"); o.innerHTML = `<p>מחפש…</p>`;
-  let r; try { r = await (await api("/api/lab?q=" + encodeURIComponent($("#lq").value.trim()))).json(); } catch (x) { o.innerHTML = `<p class="note">${esc(x.message)}</p>`; return; }
-  const M = Object.keys(MODEL), ids = [...new Set(M.flatMap(m => r.models[m].slice(0, 5).map(h => h.id)))], pos = (m, id) => r.models[m].findIndex(h => h.id === id) + 1;
-  o.innerHTML = `<h2>מי דירג מה, ובאיזה מקום</h2><div class="card scroll"><table><thead><tr><th>סעיף${M.map(m => `<th class="num">${MODEL[m]}`).join("")}</thead><tbody>${ids.sort((a, b) => (pos("full", a) || 99) - (pos("full", b) || 99)).map(id => `<tr><td><b>${esc(id)}</b>${M.map(m => { const p = pos(m, id); return `<td class="num">${p === 1 ? '<span class="first">1</span>' : p || "–"}`; }).join("")}`).join("")}</tbody></table></div>
-  <h2>התוצאות של כל מודל</h2><p class="lead">סמנו מה רלוונטי, והמדדים יחושבו לכל המודלים.</p><div class="tabs">${M.map(k => `<button data-m="${k}" aria-pressed="${k === "full"}">${MODEL[k]}</button>`).join("")}</div><div id="judge" aria-live="polite"></div><div id="hits"></div>
-  <h2>איך השאילתה הפכה למונחים</h2><p class="lead">אחרי הסרת מילות עצירה וגזירה. <span class="add">בירוק</span>: מונחים שנוספו בהרחבת השאילתה. באינדקס ${r.index.chunks} קטעים ו־${r.index.vocab} מונחים.</p>
-  <div class="card scroll"><table><thead><tr><th>מונח<th class="num">משקל<th class="num">df<th class="num">idf<th>האינדקס ההפוך (קטע×תדירות)</thead><tbody>${r.terms.map(t => `<tr><td class="${t.added ? "add" : ""}">${esc(t.term)}<td class="num">${t.weight}<td class="num">${t.df}<td class="num">${t.idf}<td>${t.postings.map(p => `${esc(p[0])}×${p[1]}`).join(", ") || "לא מופיע באינדקס"}`).join("")}</tbody></table></div>`;
-  const rel = new Set(), sec = m => [...new Set(r.models[m].map(h => h.section))];
+  let r; try { r = await labData(); } catch (x) { o.innerHTML = `<p class="note">${esc(x.message)}</p>`; return; }
+  const M = Object.keys(MODEL), full = r.models.full, max = full[0]?.score || 1, own = r.terms.filter(t => !t.added), added = r.terms.filter(t => t.added);
+  if (!full.length) { o.innerHTML = `<p class="note">לא נמצא שום מונח מהשאלה בחוק. נסו ניסוח אחר.</p>`; return; }
+  o.innerHTML = `<p class="note"><b>התשובה שנבחרה:</b> סעיף ${esc(full[0].id)}, ${esc(full[0].title)}</p>
+  ${step(1, "מפרקים את השאלה למונחים", "מנרמלים, מסירים מילות עצירה וגוזרים. לשאלה מצטרפות מילים נרדפות מלשון החוק.", `<div class="card"><p class="terms">${own.map(t => `<span>${esc(t.term)}</span>`).join("")}${added.map(t => `<span class="new">+ ${esc(t.term)}</span>`).join("")}</p><p class="fine">בירוק: הרחבת שאילתה. לדוגמה, תלת־אותיות של השאלה: <span dir="rtl">${r.grams.map(esc).join(" · ")}</span></p></div>`)}
+  ${step(2, "מחפשים באינדקס ההפוך", `לכל מונח שמורה רשימת הקטעים שבהם הוא מופיע. מונח נדיר (df נמוך) מקבל idf גבוה, ולכן משפיע יותר. ${r.index.chunks} קטעים, ${r.index.vocab} מונחים.`,
+    `<div class="card scroll"><table><thead><tr><th>מונח<th class="num">משקל<th class="num">df<th class="num">idf<th>רשימת מופעים (קטע×תדירות)</thead><tbody>${r.terms.slice(0, 14).map(t => `<tr><td class="${t.added ? "add" : ""}">${esc(t.term)}<td class="num">${t.weight}<td class="num">${t.df}<td class="num">${t.idf}<td>${t.postings.map(p => `${esc(p[0])}×${p[1]}`).join(", ") || "לא מופיע באינדקס"}`).join("")}</tbody></table></div>`)}
+  ${step(3, "שלושה מנועים מדרגים, ו־RRF מאחד", "BM25 סופר מילים, הווקטורי (LSA) מזהה משמעות קרובה, והתלת־אות עמיד לתחיליות ולשגיאות כתיב. כל מנוע תורם 1 חלקי (60 + המקום שנתן).",
+    table(["סעיף", "BM25", "וקטורי", "תלת־אות", "ציון RRF"], full.map(h => [`<b>${esc(h.id)}</b>`, ...["bm25", "lsa", "ngram"].map(m => h.ranks[m] === 1 ? '<span class="first">1</span>' : h.ranks[m] || "–"), h.rrf.toFixed(4)])))}
+  ${step(4, "מדרגים מחדש", "בודקים כמה ממונחי השאלה באמת מופיעים בסעיף, אם הכותרת מתאימה, ואם הסעיף עוסק במיוחד בדירות מגורים.",
+    `<div class="card"><p class="legend">${PART.map(([, n, c]) => `<span><i class="${c}"></i>${n}</span>`).join("")}</p>${full.map(h => `<div class="stack"><span><b>${esc(h.id)}</b> ${esc(h.title)}<b>${h.score.toFixed(2)}</b></span><div>${PART.map(([k, n, c]) => h.parts[k] > 0 ? `<i class="${c}" style="width:${h.parts[k] / max * 100}%" title="${n}: ${h.parts[k].toFixed(2)}"></i>` : "").join("")}</div></div>`).join("")}</div>`)}
+  <h2>נסו בעצמכם: הפרמטרים של BM25</h2><p class="lead">k1 קובע כמה חזרה על מילה מוסיפה לציון. b קובע כמה קטע ארוך נענש.</p>
+  <div class="card"><label>k1 = <output id="ok1">${bm.k1}</output><input type="range" id="k1" min="0" max="3" step="0.1" value="${bm.k1}"></label><label>b = <output id="ob">${bm.b}</output><input type="range" id="b" min="0" max="1" step="0.05" value="${bm.b}"></label><div id="bmout" aria-live="polite"></div></div>
+  <h2>השוו בין המודלים</h2><p class="lead">סמנו מה רלוונטי, והמדדים יחושבו לכל המודלים.</p><div class="tabs">${M.map(k => `<button data-m="${k}" aria-pressed="${k === "full"}">${MODEL[k]}</button>`).join("")}</div><div id="judge" aria-live="polite"></div><div id="hits"></div>
+  <h2>איפה כל מושג מהקורס?</h2><div class="card">${CONCEPTS.map(([a, b]) => `<details class="more"><summary>${a}</summary><p>${b}</p></details>`).join("")}</div>`;
+  const rel = new Set(), sec = m => [...new Set(r.models[m].map(h => h.section))], base = r.models.bm25.map(h => h.id);
+  const draw = hits => { const top = hits[0]?.score || 1; $("#bmout").innerHTML = hits.slice(0, 5).map((h, i) => { const was = base.indexOf(h.id), d = was < 0 ? "חדש" : was === i ? "" : was > i ? "עלה" : "ירד"; return `<div class="stack"><span><b>${i + 1}. ${esc(h.id)}</b> ${esc(h.title)} <em>${d}</em><b>${h.score.toFixed(2)}</b></span><div><i class="s1" style="width:${h.score / top * 100}%"></i></div></div>`; }).join("") || "אין תוצאות."; };
+  draw(r.models.bm25); let t;
+  ["k1", "b"].forEach(k => $("#" + k).oninput = e => { bm[k] = +e.target.value; $("#o" + k).textContent = bm[k]; clearTimeout(t); t = setTimeout(async () => { try { draw((await labData()).models.bm25); } catch (x) { $("#bmout").textContent = x.message; } }, 200); });
   const show = m => { const top = r.models[m][0]?.score || 1; $("#hits").innerHTML = r.models[m].map((h, i) => `<div class="card hit"><h3>${i + 1}. ${esc(h.title)} <span class="fine">${esc(h.id)}</span></h3><div class="meter"><i style="width:${Math.max(3, h.score / top * 100)}%"></i></div><p>${esc(h.text.slice(0, 210))}${h.text.length > 210 ? "…" : ""}</p><p class="fine">ציון ${h.score}. תרומת מונחים ב־BM25: ${h.terms.map(t => `${esc(t.term)} ${t.score}`).join(", ") || "אין מונח משותף"}</p><label><input type="checkbox" value="${esc(h.section)}" ${rel.has(h.section) ? "checked" : ""}>רלוונטי לשאלה</label></div>`).join("") || `<div class="card">אין תוצאות.</div>`; };
   show("full");
   $(".tabs", o).onclick = e => { const m = e.target.dataset.m; if (m) { $$(".tabs button", o).forEach(b => b.setAttribute("aria-pressed", b === e.target)); show(m); } };
@@ -185,20 +212,76 @@ async function lab() {
     if (!rel.size) { $("#judge").innerHTML = ""; return; }
     try {
       const ms = await Promise.all(M.map(async m => [m, await (await post("/api/metrics", { ranked: sec(m), relevant: [...rel] })).json()]));
-      $("#judge").innerHTML = `<div class="card scroll"><table><thead><tr><th>מודל${Object.keys(ms[0][1]).map(k => `<th class="num" dir="ltr">${k}`).join("")}</thead><tbody>${ms.map(([m, v]) => `<tr class="${m === "full" ? "sys" : ""}"><td>${MODEL[m]}${Object.values(v).map(x => `<td class="num">${x.toFixed(2)}`).join("")}`).join("")}</tbody></table></div>`;
+      $("#judge").innerHTML = table(["מודל", ...Object.keys(ms[0][1])], ms.map(([m, v]) => [MODEL[m], ...Object.values(v).map(x => x.toFixed(2))]), j => ms[j][0] === "full" ? "sys" : "");
     } catch (x) { $("#judge").innerHTML = `<p class="note">${esc(x.message)}</p>`; }
   };
 }
+const CONCEPTS = [
+  ["אינדקס הפוך, df ו־idf", "שלב 2 כאן. המימוש עצמי, בלי ספריית חיפוש: retrieval.py, המחלקה Index."],
+  ["TF-IDF ומודל המרחב הווקטורי", "הלשונית TF-IDF בהשוואה. הדמיון הוא קוסינוס בין וקטור השאלה לווקטור הקטע."],
+  ["BM25", "שלב 3, והמחוונים של k1 ו־b."],
+  ["LSA (אינדוקס סמנטי סמוי)", "המנוע הווקטורי: פירוק SVD של מטריצת מונח־מסמך ל־40 ממדים."],
+  ["טוקניזציה, גזירה ו־n-gram", "שלב 1. הגזירה מותאמת לעברית, ותלת־אות משלים אותה כשתחילית או סופית מפריעה."],
+  ["הרחבת שאילתה ומשוב רלוונטיות (Rocchio)", "המונחים הירוקים בשלב 1. כשהראיות חלשות הסוכן מפעיל משוב מדומה ומחפש שוב."],
+  ["הרחבת מסמך", "לכל סעיף נוסף תיאור בשפה יומיומית שנכנס לאינדקס ולא מוצג כציטוט."],
+  ["איחוד דירוגים (RRF) ודירוג מחדש", "שלבים 3 ו־4."],
+  ["חלוקה לקטעים (chunking)", "לפי מבנה החוק: סעיף קטן הוא קטע. בלשונית המדידות יש השוואה לשיטות אחרות."],
+  ["P@k, ‏R@k, ‏MAP, ‏MRR, ‏nDCG ועקומת דיוק־כיסוי", "לשונית המדידות, ובהשוואה כאן אחרי שמסמנים מה רלוונטי."],
+  ["RAG וסוכן", "לשונית הבדיקה: הסוכן מאחזר סעיפי חוק לכל סעיף בחוזה, מפעיל כלים, ומבקר פוסל ממצא בלי ציטוט שאוחזר."]];
 
 /* ---- מדידות ---- */
+function prCurve(series) {
+  const W = 340, H = 220, L = 34, B = 30, x = i => L + i * (W - L - 12) / 10, y = v => 10 + (1 - v) * (H - B - 10);
+  return `<div class="card"><p class="legend">${series.map(([n, , c]) => `<span><i style="background:${c}"></i>${n}</span>`).join("")}</p><svg class="pr" dir="ltr" viewBox="0 0 ${W} ${H}" role="img" aria-label="עקומת דיוק מול כיסוי. הערכים בטבלה שמתחת.">
+  ${[0, .25, .5, .75, 1].map(v => `<path d="M${L} ${y(v)}H${W - 12}" class="grid"/><text x="${L - 6}" y="${y(v) + 4}" text-anchor="end">${v}</text>`).join("")}${[0, 2, 4, 6, 8, 10].map(i => `<text x="${x(i)}" y="${H - 12}" text-anchor="middle">${i / 10}</text>`).join("")}
+  ${series.map(([, d, c]) => `<polyline points="${d.map((v, i) => `${x(i)},${y(v)}`).join(" ")}" fill="none" stroke="${c}" stroke-width="2"/>`).join("")}${series.map(([n, d, c]) => d.map((v, i) => `<circle cx="${x(i)}" cy="${y(v)}" r="4" fill="${c}" stroke="#fff" stroke-width="2"><title>${n}: כיסוי ${i / 10}, דיוק ${v.toFixed(2)}</title></circle>`).join("")).join("")}</svg><p class="fine">ציר רוחב: כיסוי (recall). ציר גובה: דיוק (precision) באינטרפולציה.</p>
+  <details class="more"><summary>הערכים בטבלה</summary><div class="scroll"><table><thead><tr><th>כיסוי${series.map(s => `<th class="num">${s[0]}`).join("")}</thead><tbody>${series[0][1].map((_, i) => `<tr><td>${i / 10}${series.map(s => `<td class="num">${s[1][i].toFixed(2)}`).join("")}`).join("")}</tbody></table></div></details></div>`;
+}
 async function evaluation() {
   const o = $("#evalout"); let r; try { r = await (await api("/api/eval")).json(); } catch (x) { o.innerHTML = `<p class="note">${esc(x.message)}</p>`; return; }
-  const A = r.agent.final, R = r.retrieval.final, sys = "המערכת הסופית (+ הרחבת מסמך)", keys = Object.keys(R[sys]), f = A["המערכת המלאה"];
-  const X = r.external.first;
+  const A = r.agent.final, R = r.retrieval.final, sys = Object.keys(R).find(n => n.startsWith("המערכת הסופית")), keys = Object.keys(R[sys]), f = A["המערכת המלאה"], pc = x => Math.round(x * 100);
+  const X = r.external.first, L = r.leases, L2 = L.round2, hold = r.holdout_results, hn = hold.all.models, hk = Object.keys(hn["המנוע החדש"]).filter(k => k !== "curve"), lk = hold.lease.models;
   o.innerHTML = `<div class="score"><span class="huge">${X.found}/${X.bad}</span><p>סעיפים פסולים זוהו במבחן עצמאי: ${X.bad + X.good} סעיפים שנכתבו ב־מודל שפה חיצוני, בלי שראה את המערכת. על ${X.good} הסעיפים התקינים היו ${X.false_alarms} אזעקות שווא. זו המדידה הראשונה, לפני שתוקן משהו בעקבותיה.</p></div>
-  <div class="card"><h3>למה לא ${Math.round(f.recall * 100)}%?</h3><p>על ${f.planted} סעיפים ששתלנו ב־30 חוזים זוהו ${Math.round(f.recall * 100)}%, אבל את הסעיפים האלה כתבנו בעצמנו, ולכן המספר אופטימי. המבחן העצמאי קטן יותר אבל הוגן יותר. לפני שהרחבנו את הכללים, גם על הסעיפים שלנו זוהו רק ${Math.round(r.history.final_before * 100)}%.</p></div>
-  <h2>חיפוש טוב יותר, סוכן טוב יותר</h2><p class="lead">אותו סוכן ואותן בדיקות על הסעיפים שלנו, עם מנוע אחזור אחר. במבחן העצמאי ההבדל קטן יותר: BM25 ו־TF-IDF השיגו אותה תוצאה.</p><div class="card bars">${Object.entries(A).map(([n, x]) => `<div class="${n === "המערכת המלאה" ? "sys" : ""}"><span>${esc(n)}<b>${Math.round(x.recall * 100)}%</b></span><div class="meter"><i style="width:${x.recall * 100}%"></i></div></div>`).join("")}</div>
-  <h2>השוואת שיטות האחזור</h2><p class="lead">20 שאלות יומיומיות שתויגו ידנית. P הוא דיוק ו־R הוא כיסוי.</p><div class="card scroll"><table><thead><tr><th>שיטה${keys.map(k => `<th class="num" dir="ltr">${k}`).join("")}</thead><tbody>${Object.entries(R).map(([n, m]) => `<tr class="${n === sys ? "sys" : ""}"><td>${esc(n)}${keys.map(k => `<td class="num">${m[k].toFixed(2)}`).join("")}`).join("")}</tbody></table></div>`;
+  <h2>חוזים שלמים מבחוץ</h2><p class="lead">שישה חוזים שהמערכת לא ראתה, נמדדו לפי הכללים בלבד. כל סבב נמדד לפני התיקונים, ואחר כך הפך לבדיקת רגרסיה.</p>
+  ${table(["חוזים", "זוהו לראשונה", "אזעקות שווא", "אחרי תיקון"], [["א׳–ג׳", `${L.first_run_found}/${L.planted_total}`, L.first_run_false_alarms, `${L.planted_total}/${L.planted_total}`], ["ד׳–ו׳", `${L2.first_run_found}/${L2.planted_total}`, L2.first_run_false_alarms, `${L2.after_found}/${L2.planted_total}`]])}
+  <p class="note">המסקנה: על חוזה בניסוח חדש לגמרי המערכת עלולה לפספס, ולכן "בלי הערות" לא אומר "תקין". העמודה "אחרי תיקון" אינה מדידה עצמאית.</p>
+  <h2>מבחן קפוא למנוע החיפוש</h2><p class="lead">${hold.all.n} שאלות שנכתבו ונשמרו לפני השינוי האחרון במנוע, ונמדדו פעם אחת אחריו.</p>
+  ${table(["מנוע", ...hk], Object.entries(hn).map(([n, m]) => [n, ...hk.map(k => m[k].toFixed(2))]), j => Object.keys(hn)[j] === "המנוע החדש" ? "sys" : "")}
+  <p class="fine">רוב השיפור מהמנוע הקודם הגיע מ־4 שאלות על חוקים אחרים שנוספו לאינדקס. על ${hold.lease.n} השאלות שעוסקות רק בחוק השכירות ה־MAP כמעט לא השתנה: ${lk["המנוע הקודם"].MAP.toFixed(2)} לפני, ${lk["המנוע החדש"].MAP.toFixed(2)} אחרי. את השאלות כתב מי שבנה את המנוע. אחרי המדידה נוספה עדיפות לחוקים הנוספים, והסט לא נמדד שוב.</p>
+  <h2>עקומת דיוק־כיסוי</h2><p class="lead">ממוצע על אותן ${hold.all.n} שאלות. ככל שהקו גבוה יותר, יש פחות רעש ברשימת התוצאות.</p>${prCurve([["המערכת", hn["המנוע החדש"].curve, "#067d5f"], ["BM25 בלבד", hn["BM25 בלבד"].curve, "#c2600a"]])}
+  <h2>חיפוש טוב יותר, סוכן טוב יותר</h2><p class="lead">אותו סוכן ואותן בדיקות על ${f.planted} סעיפים ששתלנו ב־30 חוזים, עם מנוע אחזור אחר בכל פעם.</p><div class="card bars">${Object.entries(A).map(([n, x]) => `<div class="${n === "המערכת המלאה" ? "sys" : ""}"><span>${esc(n)}<b>${pc(x.recall)}%</b></span><div class="meter"><i style="width:${x.recall * 100}%"></i></div></div>`).join("")}</div>
+  <p class="note">את הסעיפים האלה כתבנו בעצמנו, ולכן ${pc(f.recall)}% הוא מספר אופטימי. לפני שהרחבנו את הכללים זוהו רק ${pc(r.history.final_before)}%. במבחן העצמאי ההבדל בין המנועים קטן יותר.</p>
+  <h2>מה תורם כל רכיב?</h2><p class="lead">20 שאלות יומיומיות שתויגו ידנית. P הוא דיוק ו־R הוא כיסוי.</p>${table(["שיטה", ...keys], Object.entries(R).map(([n, m]) => [esc(n), ...keys.map(k => m[k].toFixed(2))]), j => Object.keys(R)[j] === sys ? "sys" : "")}`;
 }
-if ("serviceWorker" in navigator && location.protocol === "https:") navigator.serviceWorker.register("sw.js");
-idle(); route();
+
+/* ---- התקנה ---- */
+let offer = null;
+function standalone() { return matchMedia("(display-mode: standalone)").matches || navigator.standalone === true; }
+addEventListener("beforeinstallprompt", e => { e.preventDefault(); offer = e; });
+addEventListener("appinstalled", () => { offer = null; $("#get").hidden = true; });
+async function install() {
+  if (offer) { const e = offer; offer = null; e.prompt(); return; }
+  const li = (...x) => `<ol>${x.map(i => `<li>${i}</li>`).join("")}</ol>`, ios = /iPhone|iPad|iPod/.test(navigator.userAgent) || navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1;
+  const S = [["אייפון ואייפד", li("פותחים את האתר ב־Safari", "לוחצים על כפתור השיתוף (ריבוע עם חץ למעלה)", "בוחרים «הוספה למסך הבית»")],
+    ["אנדרואיד", li("פותחים את האתר ב־Chrome", "לוחצים על שלוש הנקודות", "בוחרים «התקנת האפליקציה» או «הוספה למסך הבית»")],
+    ["מחשב", li("פותחים את האתר ב־Chrome או ב־Edge", "לוחצים על סמל ההתקנה בקצה שורת הכתובת")]];
+  if (!ios) S.push(S.shift());
+  $("#how div").innerHTML = S.map(([h, b]) => `<h3>${h}</h3>${b}`).join(""); $("#how").showModal();
+}
+$("#install").onclick = install;
+
+/* ---- עדכון אוטומטי: גרסה חדשה נטענת לבד, אבל לא באמצע עבודה ---- */
+let fresh = false;
+const idling = () => !busy && !last && !$("#text").value && !$("#q").value && !$("#answers").children.length && !$("dialog[open]");
+function update() { if (!fresh) return; if (idling()) location.reload(); else bar("יש גרסה חדשה של האפליקציה.", () => location.reload()); }
+if ("serviceWorker" in navigator) {
+  const had = !!navigator.serviceWorker.controller;
+  navigator.serviceWorker.addEventListener("controllerchange", () => { if (had) { fresh = true; update(); } });
+  navigator.serviceWorker.register("/sw.js", { updateViaCache: "none" }).then(reg => {
+    const check = () => navigator.onLine && reg.update().catch(() => { });
+    setInterval(check, 15 * 60e3);
+    document.addEventListener("visibilitychange", () => { if (!document.hidden) { check(); update(); } });
+  }).catch(() => { });
+}
+idle(); if (location.hash === "#install") { history.replaceState(null, "", "#check"); install(); } route();
+api("/api/health").then(r => r.json()).then(h => $("#ver").textContent = `גרסה ${h.version}.`).catch(() => { });

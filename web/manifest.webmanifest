@@ -1,1 +1,65 @@
-{"name":"חוזה נקי","short_name":"חוזה נקי","description":"בדיקת חוזה שכירות מול החוק","lang":"he","dir":"rtl","start_url":"/","display":"standalone","background_color":"#a9dcf0","theme_color":"#a9dcf0","icons":[{"src":"icons/icon-192.png","sizes":"192x192","type":"image/png"},{"src":"icons/icon-512.png","sizes":"512x512","type":"image/png"},{"src":"icons/icon-maskable.png","sizes":"512x512","type":"image/png","purpose":"maskable"}]}
+{
+ "name": "חוזה נקי",
+ "short_name": "חוזה נקי",
+ "description": "בדיקת חוזה שכירות מול החוק",
+ "lang": "he",
+ "dir": "rtl",
+ "start_url": "/",
+ "display": "standalone",
+ "background_color": "#a9dcf0",
+ "theme_color": "#a9dcf0",
+ "icons": [
+  {
+   "src": "icons/icon-192.png",
+   "sizes": "192x192",
+   "type": "image/png"
+  },
+  {
+   "src": "icons/icon-512.png",
+   "sizes": "512x512",
+   "type": "image/png"
+  },
+  {
+   "src": "icons/icon-maskable.png",
+   "sizes": "512x512",
+   "type": "image/png",
+   "purpose": "maskable"
+  }
+ ],
+ "id": "/",
+ "scope": "/",
+ "categories": [
+  "utilities",
+  "education"
+ ],
+ "shortcuts": [
+  {
+   "name": "בדיקת חוזה",
+   "url": "/#check"
+  },
+  {
+   "name": "שאלה על החוק",
+   "url": "/#ask"
+  },
+  {
+   "name": "מעבדת אחזור",
+   "url": "/#lab"
+  }
+ ],
+ "screenshots": [
+  {
+   "src": "shots/phone.png",
+   "sizes": "780x1688",
+   "type": "image/png",
+   "form_factor": "narrow",
+   "label": "בדיקת חוזה בטלפון"
+  },
+  {
+   "src": "shots/wide.png",
+   "sizes": "1280x800",
+   "type": "image/png",
+   "form_factor": "wide",
+   "label": "בדיקת חוזה במחשב"
+  }
+ ]
+}

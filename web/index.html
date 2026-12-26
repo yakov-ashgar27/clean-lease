@@ -30,10 +30,12 @@
    <textarea id="text" rows="5" placeholder="1. תקופת השכירות היא 12 חודשים…"></textarea>
    <button class="btn wide" id="go">בדיקת החוזה</button>
    <p id="msg" role="alert"></p>
-   <p class="try">רק רוצים לראות? <button type="button" data-sample="problem">חוזה עם בעיות</button> <button type="button" data-sample="clean">חוזה תקין</button><br>חוזי מבחן: <button type="button" data-sample="test1">מבחן א׳</button> <button type="button" data-sample="test2">מבחן ב׳</button> <button type="button" data-sample="test3">מבחן ג׳</button></p>
+   <p class="try">רק רוצים לראות? <button type="button" data-sample="problem">חוזה עם בעיות</button> <button type="button" data-sample="clean">חוזה תקין</button><br>חוזי מבחן: <button type="button" data-sample="test1">מבחן א׳</button> <button type="button" data-sample="test2">מבחן ב׳</button> <button type="button" data-sample="test3">מבחן ג׳</button> <button type="button" data-sample="test4">מבחן ד׳</button> <button type="button" data-sample="test5">מבחן ה׳</button> <button type="button" data-sample="test6">מבחן ו׳</button></p>
   </form>
+  <p class="fine"><b>למי זה מתאים?</b> בעיקר לשוכרים. גם משכירים יכולים לבדוק כאן שהחוזה שלהם עומד בחוק לפני ששולחים אותו.</p>
   <p class="fine">החוזה נבדק בזיכרון ולא נשמר בשרת. אם מוגדר מודל שפה, הטקסט נשלח גם אליו, ולכן כדאי למחוק קודם שמות ומספרי זהות.</p>
  </div>
+ <div id="get" class="wrap"><div class="card get"><div><h2>רוצים אותה כאפליקציה?</h2><p>אפשר להתקין בטלפון ובמחשב, בחינם ובלי חנות. היא מתעדכנת לבד.</p></div><button class="btn" id="install" type="button">התקנה</button></div></div>
  <div id="report" class="wrap" hidden></div>
 </section>
 <section id="v-ask" class="wrap page" hidden>
@@ -42,12 +44,14 @@
  <div id="answers" aria-live="polite"></div>
 </section>
 <section id="v-lab" class="wrap page" hidden>
- <h1>מעבדת אחזור</h1><p class="lead">אותה שאילתה בארבעה מודלים. כך רואים מה כל אחד מצא, ולמה.</p>
+ <h1>מעבדת אחזור</h1><p class="lead">כך מנוע החיפוש מגיע מהשאלה שלכם לסעיף בחוק, שלב אחר שלב ועם המספרים האמיתיים.</p>
  <form id="lform"><label for="lq" class="vh">שאילתה</label><div class="ask"><input id="lq" maxlength="300" autocomplete="off" value="בעל הבית מכר את הדירה, אני חייב לצאת?"><button class="btn">חיפוש</button></div></form>
  <div id="labout" aria-live="polite"></div>
 </section>
 <section id="v-eval" class="wrap page" hidden><h1>כמה זה טוב?</h1><div id="evalout"></div></section>
 </main>
-<footer class="wrap">כלי עזר, לא ייעוץ משפטי. המקור: <a href="https://he.wikisource.org/wiki/חוק_השכירות_והשאילה" rel="noopener">חוק השכירות והשאילה, תשל״א–1971</a>.</footer>
+<footer class="wrap">כלי עזר, לא ייעוץ משפטי. המקור: <a href="https://he.wikisource.org/wiki/חוק_השכירות_והשאילה" rel="noopener">חוק השכירות והשאילה, תשל״א–1971</a>. <span id="ver"></span></footer>
+<div id="bar" role="status" hidden><span></span><button type="button" class="btn" hidden>רענון</button></div>
+<dialog id="how"><h2>התקנה</h2><div></div><form method="dialog"><button class="btn wide">סגירה</button></form></dialog>
 <script src="app.js"></script>
 </body></html>

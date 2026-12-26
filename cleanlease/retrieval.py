@@ -172,7 +172,7 @@ class Retriever:
         return {**q, **{t: beta * c[t] / top for t in new}}, new
 
     def rerank(self, q, fused, parts=None):
-        """דירוג מחדש: כיסוי מונחי השאילתה, התאמה לכותרת, ועדיפות לדין המיוחד (שכירות למגורים) על הכללי."""
+        """דירוג מחדש: כיסוי מונחי השאילתה, התאמה לכותרת, ועדיפות לדין המיוחד על הכללי: פרק השכירות למגורים, וסעיפים מחוקים אחרים שנבחרו למאגר כי הם נוגעים לדירה."""
         ix, total = self.index, sum(w * self.index.idf(t) for t, w in q.items() if t in self.index.postings) or 1
         best = max(fused.values(), default=1)
         out = {}
@@ -180,7 +180,7 @@ class Retriever:
             cov = sum(w * ix.idf(t) for t, w in q.items() if i in ix.postings.get(t, {})) / total
             title = set(tokens(ix.chunks[i].title, self.stemming))
             th = sum(q.get(t, 0) for t in title) / (len(title) or 1)
-            special = 0.06 if ix.chunks[i].group.startswith("סימן ו") else 0
+            special = 0.06 if ix.chunks[i].group.startswith(("סימן ו", "חוק אחר")) else 0
             p = {"rrf": 0.55 * s / best, "coverage": 0.30 * cov, "title": 0.12 * min(th, 1), "special": special}
             out[i] = sum(p.values())
             if parts is not None:

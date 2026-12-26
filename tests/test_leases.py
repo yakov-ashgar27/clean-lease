@@ -6,7 +6,7 @@ from pathlib import Path
 import pytest
 
 from cleanlease import agent
-from cleanlease.contract import split_clauses
+from cleanlease.contract import Clause, canonical, extract_facts, split_clauses
 
 DATA = json.loads(Path("eval/leases.json").read_text("utf-8"))
 
@@ -24,6 +24,28 @@ def test_every_planted_clause_and_nothing_else(name):
     got, _ = findings(Path(f"web/samples/{name}.txt").read_text("utf-8"))
     extra = {"5"} if name == "test1" else set()          # הצמדה עם רצפה: מותרת, אבל מסומנת כהמלצה
     assert {c for c, _ in got} == set(DATA["planted"][name]) | extra
+
+
+@pytest.mark.parametrize("name", DATA["round2"]["after_fix"])
+def test_second_round(name):
+    got, done = findings(Path(f"web/samples/{name}.txt").read_text("utf-8"))
+    assert {c for c, _ in got} == set(DATA["round2"]["after_fix"][name])
+    assert not any("90 ימים" in f["why"] and f["section"] == "25י(ה)" for _, f in got)
+
+
+def test_period_and_signatures_of_the_balanced_lease():
+    f = extract_facts([Clause(c.id, c.label, canonical(c.text)) for c in split_clauses(Path("web/samples/test6.txt").read_text("utf-8"))])
+    assert (str(f.start), str(f.end), f.months, f.option_tenant) == ("2027-04-01", "2028-03-31", 12, True)
+
+
+@pytest.mark.parametrize("clause", [
+    "המשכיר אחראי לביטוח המבנה, והשוכרים רשאים לבטח את תכולתם.",
+    "הפיקדון יוחזר לשוכר בתוך 60 ימים לאחר השבת הדירה, בניכוי חובות שלא שולמו.",
+    "בעלת הדירה תתקן על חשבונה כל ליקוי בתוך 30 ימים, והשוכרים יתקנו נזק שגרמו בשימוש בלתי סביר.",
+    "כל צד אחראי לנזק שנגרם ברשלנותו.",
+])
+def test_fair_wording_in_feminine_and_plural(clause):
+    assert not findings(BASE % clause)[0]
 
 
 def test_self_eviction_quotes_the_other_law():
