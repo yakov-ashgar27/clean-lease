@@ -11,6 +11,7 @@ from .mcp_server import ToolBox
 from .retrieval import Retriever
 from .text import normalize
 
+BY_LLM = "מודל שפה"
 LAW = {c.id: c for c in by_structure()}
 TOP_K = 8
 MIN_EVIDENCE = 0.16           # כיסוי מינימלי של מונחי השאילתה; מתחתיו מאחזרים שוב עם משוב
@@ -45,7 +46,7 @@ def applicability(f):
     return True, "ההגנות של שכירות למגורים (סימן ו׳) חלות על החוזה."
 
 
-def critic(f: Finding, evidence: set, applies: bool, reason: str, clause_text: str) -> Finding:
+def critic(f: Finding, evidence: set, applies: bool, reason: str, clause_text: str, facts=None) -> Finding:
     """המבקר לא סומך על מי שכתב את הממצא: הוא בודק שהמקור קיים, שאוחזר, שהציטוט מילה במילה ושהחישוב נכון."""
     chunk = LAW.get(f.section)
     if not chunk:
@@ -62,6 +63,15 @@ def critic(f: Finding, evidence: set, applies: bool, reason: str, clause_text: s
     if "cap" in c and round(min(c["third_of_period"], c["three_months"])) != c["cap"]:
         f.critic.append("החישוב לא התאמת")
         return f
+    if f.by == BY_LLM:
+        if f.section == "25י(ב)" and facts and facts.rent and facts.months:      # תקרת הערובות היא חישוב, ולא עניין לשיקול דעת של מודל
+            total, cap = sum(d["amount"] for d in facts.deposits), min(facts.rent * facts.months / 3, facts.rent * 3)
+            if total <= cap + 1:
+                f.critic.append(f"לפי החישוב הערובות הכרוכות בהוצאה כספית הן {total:,.0f} ₪, והתקרה היא {cap:,.0f} ₪. שטר חוב וערב אישי לא נספרים")
+                return f
+        if f.level == "void":
+            f.level = "attention"
+            f.critic.append("רק מודל השפה מצא את זה ואין כלל שמאמת, ולכן זו המלצה לבדיקה")
     if f.level == "void" and not non_waivable(f.section):
         f.level = "attention"
         f.critic.append("הסעיף ניתן להתניה, ולכן זו המלצה ולא הפרה")
@@ -152,7 +162,7 @@ async def analyze(text: str, today: date | None = None, mode: str = "full", use_
         n = len(findings)
         by_id = {c.id: c.text for c in clauses}
         if use_critic:
-            findings = [critic(f, evidence_by_clause.get(f.clause, set()), applies, reason, by_id.get(f.clause, "")) for f in findings]
+            findings = [critic(f, evidence_by_clause.get(f.clause, set()), applies, reason, by_id.get(f.clause, ""), facts) for f in findings]
             dropped = [f for f in findings if not f.confirmed]
             findings = [f for f in findings if f.confirmed]
             yield {"type": "critic", "checked": n, "dropped": [{"title": f.title, "why": f.critic} for f in dropped],
@@ -183,7 +193,7 @@ async def _retrieve(ctx, c: Clause, mode="full"):
 
 
 def letter(findings, clauses):
-    bad = [f for f in findings if f.level != "info" and f.fix]
+    bad = [f for f in findings if f.level != "info" and f.fix and f.by != BY_LLM]      # למשכיר שולחים רק מה שאומת בכללים
     if not bad:
         return ""
     lab = {c.id: c.label or str(c.id) for c in clauses}

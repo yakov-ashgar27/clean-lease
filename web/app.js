@@ -139,7 +139,7 @@ function report(st, tab) {
 async function copy(t, b) { const old = b.textContent; try { await navigator.clipboard.writeText(t); b.textContent = "הועתק"; } catch { b.textContent = "לא הצלחתי להעתיק, סמנו ידנית"; } setTimeout(() => b.textContent = old, 2000); }
 function issue(f, i, st) {
   const c = st.start.clauses.find(x => x.id === f.clause), steps = st.steps[f.clause];
-  return `<article class="card issue ${f.level}" id="f-${i}"><div class="hd"><span class="no">${esc(c.label || "·")}</span><div><span class="kind">${LEVEL[f.level]}</span><h3>${esc(f.title)}</h3></div></div><div class="bd"><p>${esc(f.why)}</p>
+  return `<article class="card issue ${f.level}" id="f-${i}"><div class="hd"><span class="no">${esc(c.label || "·")}</span><div><span class="kind">${f.by === "מודל שפה" ? "הערה של מודל השפה, כדאי לבדוק" : LEVEL[f.level]}</span><h3>${esc(f.title)}</h3></div></div><div class="bd"><p>${esc(f.why)}</p>
   <div class="swap"><div><b>כתוב בחוזה</b>${esc(c.text)}</div>${f.fix ? `<div class="new"><b>כדאי לכתוב</b>${esc(f.fix)}<br><button type="button" class="copy noprint" data-fix="${i}">העתקת הנוסח</button></div>` : ""}</div>
   <details class="more"><summary>מה כתוב בחוק (סעיף ${esc(f.section)})</summary><p class="q">${esc(f.quote)}</p></details>
   ${steps ? `<details class="more noprint"><summary>איך הסוכן הגיע לזה</summary><ul>${steps.map(stepLong).join("")}<li>זוהה על ידי ${esc(f.by)}, ואומת מול המקור${f.critic.length ? `. המבקר העיר: ${f.critic.map(esc).join(". ")}` : ""}</li></ul></details>` : ""}</div></article>`;

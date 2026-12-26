@@ -33,3 +33,17 @@ def test_deposit_exactly_at_the_cap_is_fine_and_one_above_is_not():
     assert not ok["findings"] and not ok["missing"]
     assert [f["section"] for f in bad["findings"]] == ["25י(ב)"]
     assert "2027-11-01" in [d["date"] for d in ok["deadlines"]]
+
+
+def test_model_cannot_overrule_the_deposit_calculation():
+    """טעות אמיתית של gpt-oss-20b: שטר החוב נספר בתקרת הפיקדון."""
+    from test_all import FakeBrain, call
+    rep = dict(level="void", title="ת", why="כי", fix="נוסח", quote="")
+    b = FakeBrain([call("search_law", query="תקרת ערובה פיקדון ערבות בנקאית"), call("report_finding", clause=4, law_section="25י(ב)", **rep),
+                   call("report_finding", clause=4, law_section="25י(ד)", **rep)])
+
+    async def go():
+        return [e async for e in agent.analyze(LEASE % "16,200", brain=b)]
+    ev = asyncio.run(go())
+    assert "שטר חוב" in str(next(e for e in ev if e["type"] == "critic")["dropped"])
+    assert [(f["section"], f["level"]) for f in ev[-1]["findings"]] == [("25י(ד)", "attention")] and not ev[-1]["message"]
