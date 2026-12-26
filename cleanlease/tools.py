@@ -6,7 +6,7 @@ from functools import lru_cache
 
 import httpx
 
-from .corpus import SOURCE_URL, section_map
+from .corpus import SOURCE_URL, other_laws, section_map
 from .retrieval import Retriever
 
 CBS = "https://api.cbs.gov.il/index/data/calculator/120010"
@@ -40,7 +40,10 @@ def search_law(query: str, k: int = 6, feedback: bool = False) -> dict:
 
 
 def read_section(section: str) -> dict:
-    """קריאת סעיף שלם מהחוק לפי מספרו, למשל 25י."""
+    """קריאת סעיף שלם מהחוק לפי מספרו, למשל 25י. זמינים גם: 19 לחוק המקרקעין, 15(א) לחוק התרופות, 4(9) לחוק החוזים האחידים."""
+    o = other_laws().get(section.removeprefix("סעיף ").strip())
+    if o:
+        return {"ok": True, "section": o.id, "title": o.title, "text": o.text, "url": o.meta["url"]}
     s = section_map().get(section.replace("סעיף", "").strip())
     if not s:
         return {"ok": False, "error": f"אין במאגר סעיף {section}"}

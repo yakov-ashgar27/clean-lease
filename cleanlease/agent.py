@@ -4,15 +4,15 @@ import re
 from datetime import date
 
 from . import llm
-from .checks import CHECKS, Finding, non_waivable
+from .checks import CHECKS, GENERAL, Finding, base, non_waivable
 from .contract import Clause, as_chunks, canonical, extract_facts, split_clauses
-from .corpus import by_structure, section_map
+from .corpus import by_structure, other_laws, section_map
 from .mcp_server import ToolBox
 from .retrieval import Retriever
 from .text import normalize
 
 BY_LLM = "מודל שפה"
-LAW = {c.id: c for c in by_structure()}
+LAW = {c.id: c for c in by_structure()} | other_laws()
 TOP_K = 8
 MIN_EVIDENCE = 0.16           # כיסוי מינימלי של מונחי השאילתה; מתחתיו מאחזרים שוב עם משוב
 MAX_CLAUSES = 80
@@ -75,7 +75,7 @@ def critic(f: Finding, evidence: set, applies: bool, reason: str, clause_text: s
     if f.level == "void" and not non_waivable(f.section):
         f.level = "attention"
         f.critic.append("הסעיף ניתן להתניה, ולכן זו המלצה ולא הפרה")
-    if f.level == "void" and not applies:
+    if f.level == "void" and not applies and " לחוק" not in f.section:
         f.level = "attention"
         f.critic.append("ההגנות אינן חלות על החוזה הזה: " + reason)
     f.confirmed = True
@@ -147,13 +147,7 @@ async def analyze(text: str, today: date | None = None, mode: str = "full", use_
             hits = await _retrieve(ctx, c, mode)
             ev = {h["section"] for h in hits["hits"]}
             evidence_by_clause[c.id] = ev
-            found = []
-            done = set()
-            for sec in [h["section"] for h in hits["hits"]]:
-                for check in CHECKS.get(sec, ()):
-                    if check not in done:
-                        done.add(check)
-                        found += await check(ctx, c)
+            found = await _check(ctx, c, [h["section"] for h in hits["hits"]], ev)
             yield {"type": "clause", "clause": c.id, "steps": ctx.log, "found": len(found)}
             findings += found
         if brain:
@@ -176,6 +170,17 @@ async def analyze(text: str, today: date | None = None, mode: str = "full", use_
                "message": letter(findings, clauses), "tool_calls": len(tools.calls)}
 
 
+async def _check(ctx, c, sections, evidence):
+    """מפעיל את הבדיקות של הסעיפים שאוחזרו, ואז את הבדיקות הכלליות. בדיקה כללית שמצאה משהו קוראת את סעיף החוק שלה לפני שהיא מדווחת."""
+    found = [f for check in {k: 0 for s in sections for k in CHECKS.get(s, ())} for f in await check(ctx, c)]
+    for check in GENERAL:
+        for f in await check(ctx, c):
+            if (await ctx.call("read_section", section=base(f.section)))["ok"]:
+                evidence.add(base(f.section))
+                found.append(f)
+    return found
+
+
 async def _retrieve(ctx, c: Clause, mode="full"):
     if mode != "full":                    # לצורך הניסוי: אותו סוכן עם מנוע אחזור חלש יותר
         from .tools import law_index
@@ -192,6 +197,10 @@ async def _retrieve(ctx, c: Clause, mode="full"):
     return r
 
 
+def _cite(section):
+    return f"סעיף {section}" if " לחוק" in section else f"סעיף {section} לחוק"
+
+
 def letter(findings, clauses):
     bad = [f for f in findings if f.level != "info" and f.fix and f.by != BY_LLM]      # למשכיר שולחים רק מה שאומת בכללים
     if not bad:
@@ -199,7 +208,7 @@ def letter(findings, clauses):
     lab = {c.id: c.label or str(c.id) for c in clauses}
     lines = ["שלום,", "", "תודה על החוזה. קראתי אותו, ואשמח לתקן כמה סעיפים לפני החתימה, כדי שיתאימו לחוק השכירות והשאילה ויהיו ברורים לשנינו:", ""]
     for i, f in enumerate(bad, 1):
-        lines += [f"{i}. סעיף {lab[f.clause]}: {f.title} (סעיף {f.section} לחוק).", f"   נוסח מוצע: {f.fix}"]
+        lines += [f"{i}. סעיף {lab[f.clause]}: {f.title} ({_cite(f.section)}).", f"   נוסח מוצע: {f.fix}"]
     return "\n".join(lines + ["", "אם נוח לך לדבר על זה, אני זמין. תודה!"])
 
 
@@ -222,9 +231,9 @@ async def ask(question: str, contract: str = "", brain=None):
         r = await ctx.call("search_law", query=question, k=4)
         hits = [h for h in r["hits"] if h["score"] >= 0.45 and h["coverage"] > 0.05][:3]
         near = {h["section"] for h in r["hits"]}
-        checked = [(k, f) for k, fs in verified.items() for f in fs if f.section.split("(")[0] in near]
+        checked = [(k, f) for k, fs in verified.items() for f in fs if base(f.section) in near or " לחוק" in f.section]
         if checked and not extra:
-            text = "\n".join(f"סעיף {k} בחוזה: {f.title} (סעיף {f.section} לחוק). {f.why}" for k, f in checked[:2])
+            text = "\n".join(f"סעיף {k} בחוזה: {f.title} ({_cite(f.section)}). {f.why}" for k, f in checked[:2])
             hits = [{"id": f.section, "section": LAW[f.section].section, "title": LAW[f.section].title, "text": LAW[f.section].text} for _, f in checked[:2]]
         elif extra:
             sec = "25י(ב)" if re.search(r"פי?קדון|ערוב|ערבו", question) else "25יב(ג)" if "אופצי" in question else ""
@@ -245,7 +254,7 @@ async def _verified(ctx, mine):
             continue
         ctx.log = []
         ev = {h["section"] for h in (await _retrieve(ctx, c))["hits"]}
-        found = [f for check in {k: 0 for s in ev for k in CHECKS.get(s, ())} for f in await check(ctx, c)]
+        found = await _check(ctx, c, sorted(ev), ev)
         found = [f for f in (critic(f, ev, applies, reason, c.text) for f in found) if f.confirmed and f.level != "info"]
         if found:
             out[str(c.label or c.id)] = found

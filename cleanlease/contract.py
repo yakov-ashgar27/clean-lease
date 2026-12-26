@@ -128,7 +128,7 @@ def split_clauses(text: str) -> list[Clause]:
             ln = f"{m[1]}. {ln[m.end():]}"
         m = re.match(r"(\d{1,2})[.)]\s", ln)
         last = int(m[1]) if m else last
-        if re.match(r"(?:ו?לראיה|_{4,}|חתימ(?:ת|ות))", ln):      # שורת החתימה אינה חלק מהסעיף האחרון
+        if re.match(r"(?:ו?לראיה|_{4,}|חתימות|חתימת (?:ה|ו)?(?:משכיר|שוכר|צד|ערב|עד|מאשר))", ln):      # שורת החתימה אינה חלק מהסעיף האחרון
             flush()
             cur, label = [], ""
         m = SUB.match(ln) or HEAD.match(ln)

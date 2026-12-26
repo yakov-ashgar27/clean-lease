@@ -51,6 +51,17 @@ def section_map() -> dict[str, Section]:
 
 
 @lru_cache
+def other_laws() -> dict[str, Chunk]:
+    """סעיפים בודדים מחוקים אחרים. הם לא באינדקס החיפוש (כדי שהמדידות יישארו על חוק השכירות), והסוכן קורא אותם דרך read_section."""
+    out = {}
+    for block in LAW_FILE.with_name("other_laws.txt").read_text("utf-8").split("@@")[1:]:
+        head, body = block.split("\n", 1)
+        sid, title, url = head.split("|")
+        out[sid] = Chunk(sid, body.strip(), body.strip(), (sid,), title, meta={"url": url})
+    return out
+
+
+@lru_cache
 def plain() -> dict[str, str]:
     lines = LAW_FILE.with_name("plain.txt").read_text("utf-8").splitlines()
     return dict(x.split(": ", 1) for x in lines if x and x[0] != "#")
