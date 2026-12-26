@@ -126,7 +126,7 @@ def judge(j: Judged):
 @app.get("/api/eval")
 def evaluation():
     out = {}
-    for name in ("retrieval", "agent", "history"):
+    for name in ("retrieval", "agent", "history", "external"):
         p = ROOT / "eval" / f"{name}.json"
         out[name] = json.loads(p.read_text("utf-8")) if p.exists() else None
     return out

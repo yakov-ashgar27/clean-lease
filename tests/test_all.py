@@ -204,3 +204,10 @@ def test_quality_does_not_regress():
     r = asyncio.run(run_agent.score("final", 30, "full"))
     assert r["recall"] >= 0.9 and r["precision"] >= 0.97
     assert run_retrieval.run(Retriever("expanded"), "final", mode="full")["R@5"] >= 0.7
+
+
+def test_external_clauses():
+    sys.path.insert(0, str(ROOT / "eval"))
+    import run_external
+    r = run_external.summary(asyncio.run(run_external.run(brain=False)))
+    assert r["found"] == 12 and r["false_alarms"] == 0
