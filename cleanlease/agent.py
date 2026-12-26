@@ -201,20 +201,48 @@ async def ask(question: str, contract: str = "", brain=None):
     async with ToolBox() as tools:
         ctx = Context(clauses, facts, tools, date.today())
         mine = Retriever(chunks=as_chunks(clauses)).search(question, k=3)["hits"] if len(clauses) > 1 else []
+        verified = await _verified(ctx, mine)
         if brain:
             try:
-                answer, cites = await llm.answer(brain, ctx, question, mine, facts)
+                answer, cites = await llm.answer(brain, ctx, question, mine, facts, verified)
                 return {"answer": answer, "sources": cites, "contract": mine, "steps": ctx.log, "brain": brain.name}
             except llm.LLMError as e:
                 ctx.log.append({"type": "think", "text": f"המודל לא זמין ({e}). עובר למענה לפי מקורות בלבד."})
         extra = await _route(ctx, question)
         r = await ctx.call("search_law", query=question, k=4)
         hits = [h for h in r["hits"] if h["score"] >= 0.45 and h["coverage"] > 0.05][:3]
-        if not hits and not extra:
+        near = {h["section"] for h in r["hits"]}
+        checked = [(k, f) for k, fs in verified.items() for f in fs if f.section.split("(")[0] in near]
+        if checked and not extra:
+            text = "\n".join(f"סעיף {k} בחוזה: {f.title} (סעיף {f.section} לחוק). {f.why}" for k, f in checked[:2])
+            hits = [{"id": f.section, "section": LAW[f.section].section, "title": LAW[f.section].title, "text": LAW[f.section].text} for _, f in checked[:2]]
+        elif extra:
+            sec = "25י(ב)" if re.search(r"פי?קדון|ערוב|ערבו", question) else "25יב(ג)" if "אופצי" in question else ""
+            text, hits = "\n".join(extra), [{"id": sec, "section": LAW[sec].section, "title": LAW[sec].title, "text": LAW[sec].text}] if sec else []
+        elif not hits:
             text = "לא מצאתי תשובה במקורות. נסו לנסח אחרת."
         else:
-            text = "\n".join(extra + ([f"הסעיף הרלוונטי ביותר הוא {section_map()[hits[0]['section']].label}, {hits[0]['title']}. הנוסח מופיע למטה."] if hits else []))
+            text = f"הסעיף הרלוונטי ביותר הוא {section_map()[hits[0]['section']].label}, {hits[0]['title']}. הנוסח מופיע למטה."
         return {"answer": text, "sources": hits, "contract": mine, "steps": ctx.log, "brain": "כללים בלבד"}
+
+
+async def _verified(ctx, mine):
+    """מריץ על סעיפי החוזה הקרובים לשאלה את אותן בדיקות כמו בבדיקת החוזה, כדי שהתשובה והדוח לא יסתרו זה את זה."""
+    want, out, log = {h["id"] for h in mine}, {}, ctx.log
+    applies, reason = applicability(ctx.facts) if ctx.facts else (True, "")
+    for c in ctx.clauses:
+        if f"חוזה {c.label or c.id}" not in want:
+            continue
+        ctx.log = []
+        ev = {h["section"] for h in (await _retrieve(ctx, c))["hits"]}
+        found = [f for check in {k: 0 for s in ev for k in CHECKS.get(s, ())} for f in await check(ctx, c)]
+        found = [f for f in (critic(f, ev, applies, reason, c.text) for f in found) if f.confirmed and f.level != "info"]
+        if found:
+            out[str(c.label or c.id)] = found
+    ctx.log = log
+    if out:
+        ctx.log.append({"type": "think", "text": "בדיקת סעיפי החוזה הקשורים: " + "; ".join(f"סעיף {k}: {f.title} ({f.section})" for k, fs in out.items() for f in fs) + "."})
+    return out
 
 
 async def _route(ctx, q):

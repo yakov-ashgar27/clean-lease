@@ -197,39 +197,54 @@ SAYS_VOID = re.compile(r"(?:אינו|אינה|לא|איננו|אינם) (?:תק�
 
 
 def _cited(text, i):
-    """האם מזהה הסעיף מופיע בתשובה כסעיף חוק (ולא כסעיף בחוזה)."""
-    return re.search(rf"(?<!חוזה )(?<![\d(]){re.escape(i)}(?![\dא-ת(])", text)
+    """האם מזהה הסעיף מצוטט כסעיף חוק. "סעיף 15 בחוזה", "חוזה 15" או "1 בינואר" אינם ציטוט של החוק."""
+    return re.search(rf"(?:סעיף|סעיפים|\(|\[)\s*{re.escape(i)}(?![\dא-ת(]|\s*(?:ב|ל|של ה)?חוזה)", text)
 
 
-def _review_answer(text, law, seen, has_contract):
-    """מבקר התשובות. בודק בקוד את מה שאסור להשאיר למודל: ציטוט בלי מקור, וקביעה שסעיף בטל כשהחוק מתיר להתנות עליו."""
+def _review_answer(text, law, seen, verified, main):
+    """מבקר התשובות. בודק בקוד את מה שאסור להשאיר למודל: ציטוט בלי מקור, סעיף לא נכון, וקביעה שסעיף בטל כשהחוק מתיר להתנות עליו."""
     cited = [i for i in law if _cited(text, i)]
     for i in cited:
         if i not in seen:
             return f"צוטט סעיף {i} בלי שאוחזר"
-    if has_contract and cited and not any(non_waivable(i) for i in cited) and SAYS_VOID.search(text):
+    for label, fs in verified.items():
+        right = {f.section for f in fs}
+        if label == main and cited and not right & set(cited):
+            return f"על סעיף {label} בחוזה חל סעיף {' או '.join(sorted(right))} לחוק, ולא {cited[0]}"
+        if (label == main or right & set(cited)) and all(f.level != "void" for f in fs) and SAYS_VOID.search(text):
+            return f"נכתב שסעיף {label} בחוזה לא תקף, אבל החוזה רשאי לקבוע אחרת מהחוק בעניין הזה"
+    if verified and cited and not any(non_waivable(i) for i in cited) and SAYS_VOID.search(text):
         return f"נכתב שהסעיף בחוזה לא תקף, אבל החוזה רשאי לקבוע אחרת מסעיף {cited[0]}"
     return ""
 
 
-async def answer(brain, ctx, question, mine, facts):
+async def answer(brain, ctx, question, mine, facts, verified=None):
+    """verified: ממצאים שמנוע הכללים כבר אימת על סעיפי החוזה הקרובים לשאלה, לפי מספר הסעיף."""
+    verified = verified or {}
     law = {c.id: c for c in by_structure()}
     # האחזור הראשון הוא לפי השאלה המקורית ולפי סעיף החוזה הקרוב אליה, כדי שניסוח מחדש של המודל לא יאבד את המקור
     first = (await ctx.call("search_law", query=question, k=5))["hits"]
     if mine:
         ids = {h["id"] for h in first}
         first += [h for h in (await ctx.call("search_law", query=mine[0]["text"], k=3))["hits"] if h["id"] not in ids]
+    known = {f.section: law[f.section] for fs in verified.values() for f in fs if f.section in law}
+    # הסעיף בחוזה שהשאלה עוסקת בו: הראשון באחזור מהחוזה, ורק אם גם האחזור מהחוק הוביל לאותו מקום
+    main = mine[0]["id"].removeprefix("חוזה ") if mine else ""
+    if not any(f.section.split("(")[0] in {h["section"] for h in first} for f in verified.get(main, [])):
+        main = ""
+    first = [{"id": c.id, "section": c.section, "text": c.text} for c in known.values()] + [h for h in first if h["id"] not in known]
+    notes = "\n".join(f"- סעיף {k} בחוזה: {f.title}. החוק: סעיף {f.section}. {'הסעיף בחוזה בטל' if f.level == 'void' else 'הסעיף בחוזה אינו בטל, וכדאי לתקן אותו לפני החתימה'}. {f.why}" for k, fs in verified.items() for f in fs) or "אין"
     sources = "\n".join(f"[{h['id']}] ({FIXED if non_waivable(h['id']) else OPEN}) {h['text'][:600]}" for h in first)
     ctxt = "\n".join(f"[{h['id']}] {h['text'][:600]}" for h in mine) or "לא צורף חוזה"
     msgs = [{"role": "system", "content": ANSWER},
-            {"role": "user", "content": f"<law>\n{sources}\n</law>\n<contract>\n{ctxt}\n</contract>\nעובדות: {json.dumps(facts.as_dict(), ensure_ascii=False) if facts else 'אין'}\n\nשאלה: {question}"}]
+            {"role": "user", "content": f"<law>\n{sources}\n</law>\n<contract>\n{ctxt}\n</contract>\nממצאים מאומתים על הסעיפים האלה (השתמש בהם אם הם עונים על השאלה):\n{notes}\nעובדות: {json.dumps(facts.as_dict(), ensure_ascii=False) if facts else 'אין'}\n\nשאלה: {question}"}]
     seen = {h["id"] for h in first}
     for attempt in range(2):
         text, more = await _loop(brain, ctx, msgs)
         text, seen = text.replace("**", "").strip(), seen | more
         if not text:
             raise LLMError("אין תשובה")
-        problem = _review_answer(text, law, seen, bool(mine))
+        problem = _review_answer(text, law, seen, verified, main)
         if not problem:
             break
         ctx.log.append({"type": "think", "text": f"המבקר דחה את התשובה: {problem}."})

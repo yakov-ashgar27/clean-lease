@@ -81,6 +81,11 @@ def test_answer_gets_the_right_section_and_rejects_uncited_ones():
         assert r["brain"] == "כללים בלבד" and "רשאי לקבוע אחרת" in seen[-1]
     B.text = "החוק (סעיף 17) דורש הודעה, אבל הסעיף בחוזה אינו בטל ולכן כדאי לתקן אותו."
     assert asyncio.run(agent.ask(q, contract, brain=B("a", "", "", "")))["brain"] == "a"
+    B.text = "לא. לפי (סעיף 9(ב)) סעיף 15 בחוזה אינו תקף."      # טעות אמיתית של gpt-oss-120b
+    r = asyncio.run(agent.ask(q, contract, brain=B("a", "", "", "")))
+    assert r["brain"] == "כללים בלבד" and "17" in r["answer"] and [s["id"] for s in r["sources"]] == ["17"]
+    B.text = "מ־1 בינואר 2024 הסכום הוא 5,365 ש״ח."              # תאריך הוא לא ציטוט
+    assert asyncio.run(agent.ask("כמה 5000 שקל מ־2024 שווים היום לפי המדד?", contract, brain=B("a", "", "", "")))["brain"] == "a"
     B.text = "לפי (סעיף 25ט(ב)) אסור."
     assert asyncio.run(agent.ask(q, contract, brain=B("a", "", "", "")))["brain"] == "כללים בלבד"
 
