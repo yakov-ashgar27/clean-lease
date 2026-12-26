@@ -110,7 +110,7 @@ def canonical(t: str) -> str:
 
 def split_clauses(text: str) -> list[Clause]:
     text = normalize(text).replace("\r", "")
-    lines = [ln.strip() for ln in text.split("\n")]
+    lines = [re.sub(r"^\.(\d{1,2}) (?=[א-ת])", r"\1. ", ln.strip()) for ln in text.split("\n") if not re.search(r"\bPage \d+ of \d+|\d+ of \d+ Page\b|^\s*עמוד \d+ מתוך \d+\s*$", ln)]
     out, cur, label = [], [], ""
 
     def flush():
@@ -149,6 +149,15 @@ def as_chunks(clauses) -> list[Chunk]:
     return [Chunk(f"חוזה {c.label or c.id}", c.text, c.text, (str(c.id),), "", "חוזה") for c in clauses]
 
 
+MONTHS = {"ינואר": 1, "פברואר": 2, "מרץ": 3, "מרס": 3, "אפריל": 4, "מאי": 5, "יוני": 6, "יולי": 7, "אוגוסט": 8, "ספטמבר": 9, "אוקטובר": 10, "נובמבר": 11, "דצמבר": 12}
+WORD_DATE = re.compile(rf"(?<!\d)(\d{{1,2}})\s*[בל]?-?\s*({'|'.join(MONTHS)})\s*[.,]?\s*(\d{{4}})")      # ב־PDF הנקודה עוברת לפעמים לפני השנה
+
+
+def _digits(t):
+    """'1 בינואר 2027' הופך ל־'1.1.2027'."""
+    return WORD_DATE.sub(lambda m: f"{m[1]}.{MONTHS[m[2]]}.{m[3]} ", t)
+
+
 def _date(m):
     try:
         y = int(m[2])
@@ -166,7 +175,7 @@ def add_months(d: date, n: int) -> date:
 def extract_facts(clauses: list[Clause]) -> Facts:
     f = Facts()
     for c in clauses:
-        t = c.text
+        t = _digits(c.text)
         if f.rent is None and re.search(r"דמי ה?שכירות|שכר ה?דירה", t):
             m = re.search(NUM_RE + r"\s*" + ILS + r"[^.]{0,25}(?:לחודש|חודשי|מדי חודש|בכל חודש)", t) or \
                 re.search(r"(?:חודשי\w*|לחודש)[^.]{0,40}?" + NUM_RE + r"\s*" + ILS, t) or \
@@ -189,8 +198,8 @@ def extract_facts(clauses: list[Clause]) -> Facts:
         if re.search(r"(?<!א)צמוד|הצמדה|מדד", t):
             f.linked = True
         if re.search(r"אופציה|ברירה|להאריך|הארכ", t):
-            f.option_landlord |= bool(re.search(r"למשכיר[^.]{0,40}(?:אופציה|ברירה|זכות)|המשכיר (?:יהיה |יהא )?רשאי להאריך", t))
-            f.option_tenant |= bool(re.search(r"לשוכר[^.]{0,40}(?:אופציה|ברירה|זכות)|השוכר (?:יהיה |יהא )?רשאי להאריך", t))
+            f.option_landlord |= bool(re.search(r"למשכיר[^.]{0,40}(?:אופציה|ברירה|זכות|אפשרות)|המשכיר (?:יהיה |יהא )?רשאי להאריך", t))
+            f.option_tenant |= bool(re.search(r"לשוכר[^.]{0,40}(?:אופציה|ברירה|זכות|אפשרות)|השוכר (?:יהיה |יהא )?רשאי להאריך", t))
         if re.search(r"קרוב(?:י|ת)? משפחה|(?:בנו|בתו|אחיו|אחותו|אביו|אמו|הוריו) של ה(?:משכיר|שוכר)", t) and not re.search(r"אינ[םו]|לא", t):
             f.relative = True
         m = re.search(r"מעונות (?:ה)?סטודנטים|דיור מוגן|בית מלון|למטרת נופש|דייר מוגן|דמי מפתח", t)
