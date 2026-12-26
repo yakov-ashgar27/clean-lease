@@ -53,6 +53,32 @@ def test_waits_for_the_shorter_quota(groq):
     assert len(sent) == 3 and 7 < slept[0] < 9
 
 
+def test_prefers_a_short_wait_over_the_small_model(groq):
+    sent, plan, slept = groq
+    plan += [limited(8)]
+    asyncio.run(brain().chat([]))
+    assert [x["model"] for x in sent] == ["openai/gpt-oss-120b"] * 2 and len(slept) == 1
+
+
+def test_answer_gets_the_right_section_and_rejects_uncited_ones():
+    from cleanlease import agent
+    contract = open("web/samples/problem.txt", encoding="utf8").read()
+    seen = []
+
+    class B(llm.Brain):
+        text = "לפי (סעיף 17) צריך להודיע מראש, אבל (חוזה 15) מתיר כניסה."
+
+        async def chat(self, m, tools=None):
+            seen.append(m[-1]["content"])
+            return {"content": self.text}
+    q = "בעל הבית רוצה להיכנס לדירה בלי להודיע לי, מותר לו?"
+    r = asyncio.run(agent.ask(q, contract, brain=B("a", "", "", "")))
+    assert "[17] (ניתן להתניה)" in seen[0] and "[חוזה 15]" in seen[0]
+    assert [s["id"] for s in r["sources"]] == ["17"]
+    B.text = "לפי (סעיף 25ט(ב)) אסור."
+    assert asyncio.run(agent.ask(q, contract, brain=B("a", "", "", "")))["brain"] == "כללים בלבד"
+
+
 def test_gives_up_when_the_daily_quota_is_gone(groq):
     _, plan, slept = groq
     plan += [limited(4000), limited(4000)]
