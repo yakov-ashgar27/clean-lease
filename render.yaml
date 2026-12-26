@@ -3,6 +3,7 @@ services:
     name: clean-lease
     runtime: docker
     plan: free
+    region: frankfurt
     healthCheckPath: /api/health
     envVars:
       - key: GROQ_API_KEY      # לא חובה. בלי מפתח המערכת עובדת לפי כללים בלבד
