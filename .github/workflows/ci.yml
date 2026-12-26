@@ -1,0 +1,35 @@
+name: CI
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.13" }
+      - run: pip install -r requirements.txt pytest
+      - run: pytest -q
+      - run: docker build -t clean-lease .
+      - name: Container smoke test (Hebrew OCR included)
+        run: |
+          docker run -d -p 8000:8000 --name app clean-lease
+          for i in $(seq 20); do curl -sf localhost:8000/api/health && break; sleep 1; done
+          docker exec app tesseract --list-langs | grep heb
+          curl -sf -F "file=@web/samples/problem.txt" localhost:8000/api/extract | grep -q text
+  live-apis:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.13" }
+      - run: pip install -r requirements.txt
+      - name: CBS price index and Hebcal really answer
+        run: |
+          python - <<'PY'
+          from cleanlease.tools import cpi_linkage, date_info
+          a, b = cpi_linkage(5000, "2025-01-01", "2026-11-01"), date_info("2027-04-28")
+          print(a); print(b)
+          assert a["ok"] and a["linked_amount"] > 4000 and b["ok"] and b["act_by"] == "2027-04-27"
+          PY

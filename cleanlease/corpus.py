@@ -1,0 +1,98 @@
+"""טעינת החוק וחיתוכו לקטעים (chunking) בשלוש שיטות, כדי שאפשר יהיה להשוות ביניהן."""
+import re
+from dataclasses import dataclass, field
+from functools import lru_cache
+from pathlib import Path
+
+LAW_FILE = Path(__file__).resolve().parent.parent / "corpus" / "law.txt"
+SOURCE_URL = "https://he.wikisource.org/wiki/חוק_השכירות_והשאילה"
+
+
+@dataclass
+class Section:
+    id: str
+    title: str
+    group: str
+    body: str
+
+    @property
+    def label(self):
+        return self.id if self.id.startswith("תוספת") else f"סעיף {self.id}"
+
+
+@dataclass
+class Chunk:
+    id: str
+    text: str                      # הטקסט שמוצג ומצוטט
+    index_text: str                # הטקסט שנכנס לאינדקס (כולל כותרת הסעיף כהקשר)
+    sections: tuple                # אילו סעיפים הקטע מכסה (לצורך שיפוט רלוונטיות)
+    title: str = ""
+    group: str = ""
+    meta: dict = field(default_factory=dict)
+
+    @property
+    def section(self):
+        return self.sections[0]
+
+
+@lru_cache
+def sections() -> tuple[Section, ...]:
+    out = []
+    for block in re.split(r"^@@", LAW_FILE.read_text("utf-8"), flags=re.M)[1:]:
+        head, body = block.split("\n", 1)
+        sid, title, group = head.split("|")
+        out.append(Section(sid, title, group, body.strip()))
+    return tuple(out)
+
+
+@lru_cache
+def section_map() -> dict[str, Section]:
+    return {s.id: s for s in sections()}
+
+
+@lru_cache
+def plain() -> dict[str, str]:
+    lines = LAW_FILE.with_name("plain.txt").read_text("utf-8").splitlines()
+    return dict(x.split(": ", 1) for x in lines if x and x[0] != "#")
+
+
+def by_structure() -> list[Chunk]:
+    """קטע לכל סעיף קטן, עם כותרת הסעיף כהקשר."""
+    out = []
+    for s in sections():
+        for line in s.body.split("\n"):
+            m = re.match(r"\(([א-ת])\) ", line)
+            cid = f"{s.id}({m.group(1)})" if m else s.id
+            out.append(Chunk(cid, line, f"{s.title}. {line}", (s.id,), s.title, s.group))
+    return out
+
+
+def by_structure_plain() -> list[Chunk]:
+    """כמו by_structure, ובנוסף הרחבת מסמך: תיאור יומיומי של הסעיף נכנס לאינדקס. זו השיטה שהמערכת משתמשת בה."""
+    for c in (out := by_structure()):
+        c.index_text += " " + plain().get(c.section, "")
+    return out
+
+
+def by_section() -> list[Chunk]:
+    return [Chunk(s.id, s.body, f"{s.title}. {s.body}", (s.id,), s.title, s.group) for s in sections()]
+
+
+def by_fixed(size: int = 60, overlap: int = 15) -> list[Chunk]:
+    """חלון קבוע של מילים, בלי להתחשב במבנה החוק (קו בסיס להשוואה)."""
+    words = [(w, s.id) for s in sections() for w in f"{s.title}. {s.body}".split()]
+    out = []
+    for i in range(0, len(words), size - overlap):
+        win = words[i:i + size]
+        text = " ".join(w for w, _ in win)
+        count = {}
+        for _, sid in win:
+            count[sid] = count.get(sid, 0) + 1
+        covered = tuple(sorted(count, key=lambda k: -count[k]))
+        out.append(Chunk(f"חלון {len(out) + 1}", text, text, covered))
+        if i + size >= len(words):
+            break
+    return out
+
+
+CHUNKERS = {"expanded": by_structure_plain, "structure": by_structure, "section": by_section, "fixed": by_fixed}

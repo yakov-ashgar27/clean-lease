@@ -1,0 +1,104 @@
+{
+ "final": {
+  "המערכת המלאה": {
+   "precision": 1.0,
+   "recall": 0.934,
+   "f1": 0.966,
+   "planted": 167,
+   "found": 156,
+   "false_alarms": 0
+  },
+  "BM25 בלבד": {
+   "precision": 1.0,
+   "recall": 0.814,
+   "f1": 0.898,
+   "planted": 167,
+   "found": 136,
+   "false_alarms": 0
+  },
+  "TF-IDF בלבד": {
+   "precision": 1.0,
+   "recall": 0.814,
+   "f1": 0.898,
+   "planted": 167,
+   "found": 136,
+   "false_alarms": 0
+  },
+  "וקטורי בלבד": {
+   "precision": 1.0,
+   "recall": 0.814,
+   "f1": 0.898,
+   "planted": 167,
+   "found": 136,
+   "false_alarms": 0
+  }
+ },
+ "dev": {
+  "המערכת המלאה": {
+   "precision": 1.0,
+   "recall": 1.0,
+   "f1": 1.0,
+   "planted": 168,
+   "found": 168,
+   "false_alarms": 0
+  },
+  "BM25 בלבד": {
+   "precision": 1.0,
+   "recall": 1.0,
+   "f1": 1.0,
+   "planted": 168,
+   "found": 168,
+   "false_alarms": 0
+  },
+  "TF-IDF בלבד": {
+   "precision": 1.0,
+   "recall": 0.94,
+   "f1": 0.969,
+   "planted": 168,
+   "found": 158,
+   "false_alarms": 0
+  },
+  "וקטורי בלבד": {
+   "precision": 1.0,
+   "recall": 0.94,
+   "f1": 0.969,
+   "planted": 168,
+   "found": 158,
+   "false_alarms": 0
+  }
+ },
+ "test": {
+  "המערכת המלאה": {
+   "precision": 1.0,
+   "recall": 1.0,
+   "f1": 1.0,
+   "planted": 167,
+   "found": 167,
+   "false_alarms": 0
+  },
+  "BM25 בלבד": {
+   "precision": 1.0,
+   "recall": 0.862,
+   "f1": 0.926,
+   "planted": 167,
+   "found": 144,
+   "false_alarms": 0
+  },
+  "TF-IDF בלבד": {
+   "precision": 1.0,
+   "recall": 0.862,
+   "f1": 0.926,
+   "planted": 167,
+   "found": 144,
+   "false_alarms": 0
+  },
+  "וקטורי בלבד": {
+   "precision": 1.0,
+   "recall": 0.862,
+   "f1": 0.926,
+   "planted": 167,
+   "found": 144,
+   "false_alarms": 0
+  }
+ }
+}
