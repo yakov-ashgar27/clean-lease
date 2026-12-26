@@ -183,15 +183,15 @@ async def _check(ctx, c, sections, evidence):
 
 async def _retrieve(ctx, c: Clause, mode="full"):
     if mode != "full":                    # לצורך הניסוי: אותו סוכן עם מנוע אחזור חלש יותר
-        from .tools import law_index
-        r = law_index().search(c.text, k=TOP_K, mode=mode)
+        from .tools import search_clause
+        r = search_clause(c.text, TOP_K, mode=mode)
         ctx.log.append({"type": "tool", "tool": "search_law", "args": {"query": c.text}, "result": r})
         return r
-    r = await ctx.call("search_law", query=c.text, k=TOP_K)
+    r = await ctx.call("search_law", query=c.text, k=TOP_K, clause=True)
     cov = max((h["coverage"] for h in r["hits"]), default=0)
     if cov < MIN_EVIDENCE:
         ctx.log.append({"type": "think", "text": f"הראיות חלשות (כיסוי {cov:.0%}). מרחיב את השאילתה במשוב רלוונטיות ומחפש שוב."})
-        again = await ctx.call("search_law", query=c.text, k=TOP_K, feedback=True)
+        again = await ctx.call("search_law", query=c.text, k=TOP_K, feedback=True, clause=True)
         seen = {h["id"] for h in r["hits"]}
         r["hits"] += [h for h in again["hits"] if h["id"] not in seen]
     return r

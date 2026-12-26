@@ -52,7 +52,7 @@ def section_map() -> dict[str, Section]:
 
 @lru_cache
 def other_laws() -> dict[str, Chunk]:
-    """סעיפים בודדים מחוקים אחרים. הם לא באינדקס החיפוש (כדי שהמדידות יישארו על חוק השכירות), והסוכן קורא אותם דרך read_section."""
+    """סעיפים בודדים מחוקים אחרים. הם נכנסים לאינדקס של המערכת (by_structure_all), והסוכן יכול גם לקרוא אותם ישירות דרך read_section."""
     out = {}
     for block in LAW_FILE.with_name("other_laws.txt").read_text("utf-8").split("@@")[1:]:
         head, body = block.split("\n", 1)
@@ -85,6 +85,12 @@ def by_structure_plain() -> list[Chunk]:
     return out
 
 
+def by_structure_all() -> list[Chunk]:
+    """המאגר של המערכת: חוק השכירות, ובנוסף סעיפים בודדים מחוקים אחרים שנוגעים לשכירות."""
+    others = [Chunk(c.id, c.text, f"{c.title}. {c.text} {plain().get(c.id, '')}", c.sections, c.title, "חוק אחר", c.meta) for c in other_laws().values()]
+    return by_structure_plain() + others
+
+
 def by_section() -> list[Chunk]:
     return [Chunk(s.id, s.body, f"{s.title}. {s.body}", (s.id,), s.title, s.group) for s in sections()]
 
@@ -106,4 +112,4 @@ def by_fixed(size: int = 60, overlap: int = 15) -> list[Chunk]:
     return out
 
 
-CHUNKERS = {"expanded": by_structure_plain, "structure": by_structure, "section": by_section, "fixed": by_fixed}
+CHUNKERS = {"all": by_structure_all, "expanded": by_structure_plain, "structure": by_structure, "section": by_section, "fixed": by_fixed}

@@ -13,7 +13,7 @@ sys.path.insert(0, str(ROOT))
 from cleanlease import agent, llm, tools
 from cleanlease.checks import Finding, non_waivable
 from cleanlease.contract import canonical, extract_facts, fix_pdf, split_clauses
-from cleanlease.corpus import CHUNKERS, section_map
+from cleanlease.corpus import CHUNKERS, section_map, other_laws
 from cleanlease.evaluation import metrics
 from cleanlease.mcp_server import ToolBox
 from cleanlease.retrieval import Retriever, rrf
@@ -66,7 +66,8 @@ def test_rrf_and_metrics():
 
 @pytest.mark.parametrize("name", CHUNKERS)
 def test_chunkers_cover_the_law(name):
-    assert {s for c in CHUNKERS[name]() for s in c.sections} == set(section_map())
+    others = set(other_laws()) if name == "all" else set()
+    assert {s for c in CHUNKERS[name]() for s in c.sections} == set(section_map()) | others
 
 
 def test_plain_text_is_never_shown():
@@ -203,7 +204,7 @@ def test_quality_does_not_regress():
     import run_retrieval
     r = asyncio.run(run_agent.score("final", 30, "full"))
     assert r["recall"] >= 0.9 and r["precision"] >= 0.97
-    assert run_retrieval.run(Retriever("expanded"), "final", mode="full")["R@5"] >= 0.7
+    assert run_retrieval.run(Retriever("all"), "final", mode="full")["R@5"] >= 0.75
 
 
 def test_external_clauses():

@@ -38,6 +38,17 @@ def stem(w: str) -> str:
     return w
 
 
+def grams(s: str, n: int = 3) -> list[str]:
+    """תלת־אות: כל שלוש אותיות רצופות במילה, עם סימון תחילה וסוף. כך "מנעול" ו"מנעולים" חולקים רוב מונחים גם כשהגזירה מפספסת."""
+    out = []
+    for w in WORD.findall(normalize(s).lower()):
+        w = w.replace('"', "").replace("'", "")
+        if w not in STOP and len(w) > 1:
+            w = f"_{w.translate(FINALS)}_"
+            out += [w[i:i + n] for i in range(max(1, len(w) - n + 1))]
+    return out
+
+
 def tokens(s: str, stemming: bool = True, stop: bool = True) -> list[str]:
     out = []
     for w in WORD.findall(normalize(s).lower()):

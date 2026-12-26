@@ -16,8 +16,14 @@ _cache: dict = {}
 
 
 @lru_cache
-def law_index() -> Retriever:
-    return Retriever("expanded")
+def law_index(corpus: str = "all") -> Retriever:
+    """"all" לשאלות (כולל סעיפים מחוקים אחרים), "expanded" לסעיפי חוזה (חוק השכירות בלבד)."""
+    return Retriever(corpus)
+
+
+def search_clause(text: str, k: int, **kw) -> dict:
+    """סעיף חוזה הוא שאילתה ארוכה בלשון משפטית: שם תלת־אות מוסיף רעש, ולכן הוא מופעל רק בשאלות."""
+    return law_index("expanded").search(text, k=k, use_ngram=False, **kw)
 
 
 def _get(url, params, ttl=12 * 3600):
@@ -33,9 +39,10 @@ def _get(url, params, ttl=12 * 3600):
     return data
 
 
-def search_law(query: str, k: int = 6, feedback: bool = False) -> dict:
+def search_law(query: str, k: int = 6, feedback: bool = False, clause: bool = False) -> dict:
     """אחזור מתוך חוק השכירות והשאילה (RAG). מחזיר את הקטעים הרלוונטיים ביותר עם מספר הסעיף והנוסח המלא."""
-    r = law_index().search(query[:1500], k=max(1, min(k, 10)), prf=feedback)
+    query, k = query[:1500], max(1, min(k, 10))
+    r = search_clause(query, k, prf=feedback) if clause else law_index().search(query, k=k, prf=feedback)
     return {"ok": True, **r}
 
 

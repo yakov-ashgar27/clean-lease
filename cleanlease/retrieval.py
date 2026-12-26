@@ -1,7 +1,8 @@
 """מנוע אחזור המידע. הכול כתוב כאן במפורש, בלי ספריית חיפוש:
 
-  אינדקס הפוך  →  TF-IDF (קוסינוס) / BM25  ┐
-  מטריצת מונח-מסמך  →  LSA (חיפוש וקטורי)   ┴→  RRF  →  דירוג מחדש  →  תוצאות
+  אינדקס הפוך של מילים     →  BM25 (להשוואה: TF-IDF)  ┐
+  מטריצת מונח-מסמך         →  LSA (חיפוש וקטורי)       ┼→  RRF  →  דירוג מחדש  →  תוצאות
+  אינדקס הפוך של תלת־אות  →  BM25                      ┘
   ועליהם: הרחבת שאילתה במילון נרדפות ומשוב רלוונטיות עיוור (Rocchio)
 """
 import math
@@ -10,7 +11,7 @@ from collections import Counter, defaultdict
 import numpy as np
 
 from .corpus import CHUNKERS, Chunk
-from .text import normalize, tokens
+from .text import grams, normalize, tokens
 
 # לשון הדיבור ולשון החוזים מול לשון החוק. כל מילה בצד ימין נוספת לשאילתה במשקל מופחת.
 THESAURUS = {
@@ -51,6 +52,13 @@ class Index:
         self.avg = sum(self.len) / max(self.n, 1)
         self.vocab = {t: j for j, t in enumerate(self.postings)}
         self._vectors(lsa_dim)
+        self.g_docs = [Counter(grams(c.index_text)) for c in chunks]
+        self.g_postings: dict[str, dict[int, int]] = defaultdict(dict)
+        for i, doc in enumerate(self.g_docs):
+            for g, f in doc.items():
+                self.g_postings[g][i] = f
+        self.g_len = [sum(d.values()) or 1 for d in self.g_docs]
+        self.g_avg = sum(self.g_len) / max(self.n, 1)
 
     def idf(self, t):
         df = len(self.postings.get(t, ()))
@@ -79,12 +87,23 @@ class Index:
         return v / (np.linalg.norm(v) + 1e-9)
 
     # ---- מודלי הדירוג. כל אחד מקבל שאילתה ממושקלת {מונח: משקל} ומחזיר ציון לכל קטע ----
-    def bm25(self, q):
+    def bm25(self, q, k1=None, b=None):
+        k1, b = self.k1 if k1 is None else k1, self.b if b is None else b
         score = np.zeros(self.n)
         for t, w in q.items():
             idf = self.idf(t)
             for i, f in self.postings.get(t, {}).items():
-                score[i] += w * idf * f * (self.k1 + 1) / (f + self.k1 * (1 - self.b + self.b * self.len[i] / self.avg))
+                score[i] += w * idf * f * (k1 + 1) / (f + k1 * (1 - b + b * self.len[i] / self.avg))
+        return score
+
+    def ngram(self, text, k1=1.6, b=0.75):
+        """BM25 על תלת־אות במקום על מילים. עמיד לתחיליות, לסופיות ולשגיאות כתיב."""
+        score = np.zeros(self.n)
+        for g, w in Counter(grams(text)).items():
+            post = self.g_postings.get(g, {})
+            idf = math.log(1 + (self.n - len(post) + 0.5) / (len(post) + 0.5))
+            for i, f in post.items():
+                score[i] += (1 + math.log(w)) * idf * f * (k1 + 1) / (f + k1 * (1 - b + b * self.g_len[i] / self.g_avg))
         return score
 
     def tfidf(self, q):
@@ -121,7 +140,7 @@ def rrf(rankings, k=60):
 
 
 class Retriever:
-    MODES = ("tfidf", "bm25", "lsa", "hybrid", "full")
+    MODES = ("tfidf", "bm25", "lsa", "ngram", "hybrid", "full")
 
     def __init__(self, chunker="structure", stemming=True, chunks=None):
         self.index = Index(chunks if chunks is not None else CHUNKERS[chunker](), stemming)
@@ -152,7 +171,7 @@ class Retriever:
         top = max((c[t] for t in new), default=1)
         return {**q, **{t: beta * c[t] / top for t in new}}, new
 
-    def rerank(self, q, fused):
+    def rerank(self, q, fused, parts=None):
         """דירוג מחדש: כיסוי מונחי השאילתה, התאמה לכותרת, ועדיפות לדין המיוחד (שכירות למגורים) על הכללי."""
         ix, total = self.index, sum(w * self.index.idf(t) for t, w in q.items() if t in self.index.postings) or 1
         best = max(fused.values(), default=1)
@@ -162,26 +181,37 @@ class Retriever:
             title = set(tokens(ix.chunks[i].title, self.stemming))
             th = sum(q.get(t, 0) for t in title) / (len(title) or 1)
             special = 0.06 if ix.chunks[i].group.startswith("סימן ו") else 0
-            out[i] = 0.55 * s / best + 0.30 * cov + 0.12 * min(th, 1) + special
+            p = {"rrf": 0.55 * s / best, "coverage": 0.30 * cov, "title": 0.12 * min(th, 1), "special": special}
+            out[i] = sum(p.values())
+            if parts is not None:
+                parts[i] = {k: round(v, 3) for k, v in p.items()}
         return out
 
-    def search(self, text, k=6, mode="full", prf=False, expand=None, trace=False):
+    def search(self, text, k=6, mode="full", prf=False, expand=None, trace=False, k1=None, b=None, use_ngram=True):
         ix = self.index
         q = self.base_query(text)
         expand = mode == "full" if expand is None else expand
         added, fb = [], []
         if expand:
             q, added = self.expand(text, q)
-        if mode in ("tfidf", "bm25", "lsa"):
-            score = getattr(ix, mode)(q)
+        ranks, parts = {}, {}
+        if mode == "ngram":
+            score = ix.ngram(text)
+            rank = order(score)
+            final = {i: float(score[i]) for i in rank}
+        elif mode in ("tfidf", "bm25", "lsa"):
+            score = ix.bm25(q, k1, b) if mode == "bm25" else getattr(ix, mode)(q)
             rank = order(score)
             final = {i: float(score[i]) for i in rank}
         else:
             if prf:
                 q, fb = self.feedback(q, order(ix.bm25(q)))
-            final = rrf([order(ix.bm25(q), 25), order(ix.lsa(q), 25)])
+            ranks = {"bm25": order(ix.bm25(q, k1, b), 25), "lsa": order(ix.lsa(q), 25)}
+            if mode == "full" and use_ngram:
+                ranks["ngram"] = order(ix.ngram(text), 25)
+            fused = final = rrf(ranks.values())
             if mode == "full":
-                final = self.rerank(q, final)
+                final = self.rerank(q, fused, parts)
             rank = sorted(final, key=lambda i: -final[i])
         total = sum(w * ix.idf(t) for t, w in q.items()) or 1
         hits = []
@@ -192,5 +222,7 @@ class Retriever:
                          "score": round(float(final[i]), 4), "coverage": round(cov, 3)})
             if trace:
                 hits[-1]["terms"] = ix.explain(q, i)[:6]
+                if parts:
+                    hits[-1] |= {"ranks": {m: r.index(i) + 1 if i in r else None for m, r in ranks.items()}, "rrf": round(fused[i], 4), "parts": parts[i]}
         return {"query": text, "mode": mode, "terms": {t: round(w, 2) for t, w in q.items()},
                 "expanded": added, "feedback": fb, "hits": hits}
