@@ -31,7 +31,7 @@ async def guard(request: Request, call_next):
         q, now = _hits[ip], time.time()
         while q and now - q[0] > 60:
             q.popleft()
-        if len(q) >= 30:
+        if len(q) >= 150:
             return StreamingResponse(iter(['{"detail":"יותר מדי בקשות. נסו שוב בעוד דקה."}']), 429, media_type="application/json")
         q.append(now)
         if len(_hits) > 5000:

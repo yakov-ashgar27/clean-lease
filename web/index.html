@@ -4,41 +4,50 @@
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>חוזה נקי – בדיקת חוזה שכירות מול החוק</title>
 <meta name="description" content="סוכן שקורא חוזה שכירות, מאחזר את סעיפי החוק הרלוונטיים ומסמן מה לתקן לפני שחותמים.">
-<meta name="theme-color" content="#14213D"><link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icons/icon.svg" type="image/svg+xml"><link rel="apple-touch-icon" href="icons/icon-192.png">
+<meta name="theme-color" content="#a9dcf0"><link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icons/icon.svg" type="image/svg+xml"><link rel="apple-touch-icon" href="icons/icon-192.png">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
-<header class="top"><a class="brand" href="#check"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M7 3h13l6 6v20H7z" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linejoin="round"/><path d="M12 19l4 4 7-9" fill="none" stroke="var(--red)" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>חוזה נקי</a>
-<nav aria-label="ראשי"><a href="#check">בדיקה</a><a href="#ask">שאלות</a><a href="#lab">מעבדת אחזור</a><a href="#eval">מדידות</a></nav></header>
+<nav class="bar" aria-label="ראשי">
+ <a class="brand" href="#check">חוזה נקי</a>
+ <a href="#check"><svg viewBox="0 0 24 24"><path d="M4 21V9l8-6 8 6v12h-5v-6H9v6z"/></svg>בדיקה</a>
+ <a href="#ask"><svg viewBox="0 0 24 24"><path d="M4 5h16v11H11l-5 4v-4H4z"/></svg>שאלות</a>
+ <a href="#lab"><svg viewBox="0 0 24 24"><path d="M10.5 4a6.5 6.5 0 1 0 0 13 6.5 6.5 0 0 0 0-13zM15.5 15.5 21 21"/></svg>מעבדה</a>
+ <a href="#eval"><svg viewBox="0 0 24 24"><path d="M5 20v-7M12 20V5M19 20v-11"/></svg>מדידות</a>
+</nav>
 <main>
 <section id="v-check">
- <div id="intake">
-  <h1>לפני שחותמים, כדאי לבדוק מול החוק</h1>
-  <p class="lead">העלו חוזה שכירות או צלמו אותו. הסוכן יעבור סעיף אחר סעיף, ישווה לחוק השכירות והשאילה ויציע נוסח מתוקן.</p>
-  <form id="form" class="paper">
-   <div class="row"><label class="btn big" for="file">העלאת חוזה או צילום</label><input id="file" type="file" accept=".docx,.pdf,.txt,image/*" class="vh"><span class="hint">Word, ‏PDF, טקסט או תמונה, עד 8MB</span></div>
-   <label for="text">או הדביקו את הטקסט</label>
-   <textarea id="text" rows="8" placeholder="1. תקופת השכירות היא 12 חודשים…"></textarea>
-   <div class="row"><button class="btn big" id="go">בדיקת החוזה</button><span class="hint">לניסיון:</span><button type="button" class="link" data-sample="problem">חוזה בעייתי</button><button type="button" class="link" data-sample="clean">חוזה תקין</button></div>
-   <p id="msg" role="alert"></p>
-  </form>
-  <p class="hint">החוזה נבדק בזיכרון ולא נשמר בשרת. אם מוגדר מודל שפה, הטקסט נשלח גם אליו. כדאי למחוק קודם שמות ומספרי זהות.</p>
+ <div id="scene" class="day">
+  <div class="sun" aria-hidden="true"></div>
+  <div class="words" id="words"></div>
+  <div class="house" id="house"></div>
+  <div class="street" aria-hidden="true"></div>
  </div>
- <div id="run" hidden><h2 tabindex="-1">הסוכן עובד</h2><p id="now" role="status"></p><progress id="bar" max="1" value="0"></progress><ol id="trace"></ol></div>
- <div id="report" hidden></div>
+ <div id="intake" class="wrap">
+  <form id="form" class="card lift">
+   <label class="drop" for="file"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 16V5m0 0L7.5 9.5M12 5l4.5 4.5M5 15v4h14v-4"/></svg><b id="fl">העלאת חוזה או צילום</b><span>Word, ‏PDF, טקסט או תמונה, עד 8MB</span></label><input id="file" type="file" accept=".docx,.pdf,.txt,image/*" class="vh">
+   <label for="text">או הדביקו כאן את הטקסט</label>
+   <textarea id="text" rows="5" placeholder="1. תקופת השכירות היא 12 חודשים…"></textarea>
+   <button class="btn wide" id="go">בדיקת החוזה</button>
+   <p id="msg" role="alert"></p>
+   <p class="try">רק רוצים לראות? <button type="button" data-sample="problem">חוזה עם בעיות</button> <button type="button" data-sample="clean">חוזה תקין</button></p>
+  </form>
+  <p class="fine">החוזה נבדק בזיכרון ולא נשמר בשרת. אם מוגדר מודל שפה, הטקסט נשלח גם אליו, ולכן כדאי למחוק קודם שמות ומספרי זהות.</p>
+ </div>
+ <div id="report" class="wrap" hidden></div>
 </section>
-<section id="v-ask" hidden>
- <h1>שאלה על השכירות</h1><p class="lead">הסוכן מחליט אם לחפש בחוק, בחוזה שבדקתם, או לפנות למדד וללוח החגים.</p>
- <form id="qform" class="paper"><label for="q">השאלה</label><div class="ask"><input id="q" maxlength="500" autocomplete="off" placeholder="כמה פיקדון מותר לבקש ממני?"><button class="btn">שליחה</button></div>
- <div class="chips" id="qs"></div></form><div id="answers" aria-live="polite"></div>
+<section id="v-ask" class="wrap page" hidden>
+ <h1>מה רצית לשאול?</h1><p class="lead">הסוכן יחפש בחוק ובחוזה שבדקתם, ויפנה למדד או ללוח החגים כשצריך.</p>
+ <form id="qform"><label for="q" class="vh">השאלה</label><div class="ask"><input id="q" maxlength="500" autocomplete="off" placeholder="כמה פיקדון מותר לבקש ממני?"><button class="btn">שליחה</button></div><div class="chips" id="qs"></div></form>
+ <div id="answers" aria-live="polite"></div>
 </section>
-<section id="v-lab" hidden>
- <h1>מעבדת אחזור</h1><p class="lead">אותה שאילתה בארבעה מודלים. אפשר לראות איך כל אחד דירג, ולמה.</p>
- <form id="lform" class="paper"><label for="lq">שאילתה</label><div class="ask"><input id="lq" maxlength="300" autocomplete="off" value="בעל הבית מכר את הדירה, אני חייב לצאת?"><button class="btn">חיפוש</button></div></form>
+<section id="v-lab" class="wrap page" hidden>
+ <h1>מעבדת אחזור</h1><p class="lead">אותה שאילתה בארבעה מודלים. כך רואים מה כל אחד מצא, ולמה.</p>
+ <form id="lform"><label for="lq" class="vh">שאילתה</label><div class="ask"><input id="lq" maxlength="300" autocomplete="off" value="בעל הבית מכר את הדירה, אני חייב לצאת?"><button class="btn">חיפוש</button></div></form>
  <div id="labout" aria-live="polite"></div>
 </section>
-<section id="v-eval" hidden><h1>כמה זה טוב?</h1><div id="evalout"></div></section>
+<section id="v-eval" class="wrap page" hidden><h1>כמה זה טוב?</h1><div id="evalout"></div></section>
 </main>
-<footer>המערכת היא כלי עזר ולא ייעוץ משפטי. המקור: <a href="https://he.wikisource.org/wiki/חוק_השכירות_והשאילה" rel="noopener">חוק השכירות והשאילה, תשל״א–1971</a>.</footer>
+<footer class="wrap">כלי עזר, לא ייעוץ משפטי. המקור: <a href="https://he.wikisource.org/wiki/חוק_השכירות_והשאילה" rel="noopener">חוק השכירות והשאילה, תשל״א–1971</a>.</footer>
 <script src="app.js"></script>
 </body></html>
