@@ -89,6 +89,7 @@ async function onEvent(e, st) {
     st.steps[e.clause] = e.steps; light(e.clause, "look"); now(`סעיף ${st.lab[e.clause] || "הפתיחה"}: ${e.steps.map(stepShort).join(", ")}`);
     if (!calm) await sleep(Math.min(190, 3600 / st.start.clauses.length)); light(e.clause, e.found ? "void" : "ok");
   }
+  if (e.type === "llm_start") now("מודל השפה קורא את הסעיפים שנותרו…");
   if (e.type === "llm") { st.llm = e; now(e.error || `מודל השפה הפעיל ${e.steps.filter(s => s.type === "tool").length} כלים והוסיף ${e.found} ממצאים`); if (!calm) await sleep(700); }
   if (e.type === "critic") { st.critic = e; now(`הסוכן המבקר בדק ${e.checked} ממצאים ופסל ${e.dropped.length}`); if (!calm) await sleep(700); }
   if (e.type === "done") st.done = e;
@@ -119,7 +120,7 @@ function report(st, tab) {
   <div class="pane" id="p-issues" role="tabpanel" aria-labelledby="t-issues">${st.start.applies ? "" : `<p class="note">${esc(st.start.reason)}</p>`}${st.llm?.error ? `<p class="note">${esc(st.llm.error)}</p>` : ""}
    ${d.missing.length ? `<p class="note"><b>חסר בחוזה:</b> ${d.missing.map(esc).join(", ")}. החוק מונה את הפרטים האלה בתוספת השנייה.</p>` : ""}
    ${d.findings.map((f, i) => issue(f, i, st)).join("") || `<div class="card">אין מה לתקן לפי הבדיקות של המערכת.</div>`}
-   <p class="fine">הסוכן הפעיל כלים ${d.tool_calls} פעמים, והמבקר פסל ${st.critic.dropped.length} ממצאים. מנוע: ${esc(st.start.brain)}.</p></div>
+   <p class="fine">הסוכן הפעיל כלים ${d.tool_calls} פעמים, והמבקר פסל ${st.critic.dropped.length} ממצאים. ${st.llm && !st.llm.error ? `מודל השפה הפעיל ${st.llm.steps.filter(s => s.type === "tool").length} כלים והוסיף ${st.llm.found} ממצאים. ` : ""}מנוע: ${esc(st.llm?.brain || st.start.brain)}.</p></div>
   <div class="pane card" id="p-doc" role="tabpanel" aria-labelledby="t-doc">${st.start.clauses.map(c => `<div class="cl ${level(c.id)}" id="c-${c.id}"><span class="no">${esc(c.label || "·")}</span><p>${esc(c.text)}${(by[c.id] || []).map(f => `<br><a href="#check" data-i="${d.findings.indexOf(f)}">${esc(f.title)}</a>`).join("")}</p></div>`).join("")}</div>
   <div class="pane card" id="p-dates" role="tabpanel" aria-labelledby="t-dates"><ul class="dates">${d.deadlines.map(x => { const [y, m, dd] = x.date.split("-"); return `<li><div class="leaf"><i>${["ינו׳", "פבר׳", "מרץ", "אפר׳", "מאי", "יוני", "יולי", "אוג׳", "ספט׳", "אוק׳", "נוב׳", "דצמ׳"][m - 1]}</i><b>${+dd}</b><span>${y}</span></div><div><b>${esc(x.title)}</b><br><span class="fine">${esc(x.note)}</span></div></li>`; }).join("")}</ul><button class="btn noprint" id="ics">הוספה ליומן</button></div>
   <div class="pane card" id="p-letter" role="tabpanel" aria-labelledby="t-letter"><pre id="letter">${esc(d.message)}</pre><button class="btn noprint" id="copy">העתקת ההודעה</button></div>
