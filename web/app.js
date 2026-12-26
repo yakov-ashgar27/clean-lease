@@ -4,13 +4,15 @@ const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": 
 const TOOL = { search_law: "חיפוש בחוק (RAG)", read_section: "קריאת סעיף", guarantee_cap: "חישוב תקרת ערובות", cpi_linkage: "מדד המחירים (API של הלמ״ס)", date_info: "לוח חגים (API של Hebcal)", days_before: "חישוב תאריך" };
 const LEVEL = { void: "מנוגד לחוק", attention: "כדאי לתקן", info: "לידיעה" };
 let contract = "", busy = false, last = null;
+const IOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1;
 const calm = matchMedia("(prefers-reduced-motion: reduce)").matches, sleep = ms => new Promise(r => setTimeout(r, ms));
 
 /* ---- ניווט ---- */
 function route() {
-  const v = ["check", "ask", "lab", "eval"].includes(location.hash.slice(1)) ? location.hash.slice(1) : "check";
+  const v = ["check", "saved", "ask", "lab", "eval"].includes(location.hash.slice(1)) ? location.hash.slice(1) : "check";
   $$("main>section").forEach(s => s.hidden = s.id !== "v-" + v);
   $$(".bar a:not(.brand)").forEach(a => a.hash === "#" + v ? a.setAttribute("aria-current", "page") : a.removeAttribute("aria-current"));
+  if (v === "saved") saved();
   if (v === "lab" && !$("#labout").innerHTML) lab();
   if (v === "eval" && !$("#evalout").innerHTML) evaluation();
   scrollTo(0, 0);
@@ -19,7 +21,7 @@ addEventListener("hashchange", route);
 
 /* השרת החינמי נרדם אחרי 15 דקות בלי שימוש, ומתעורר תוך כדקה. עד אז מסבירים ומנסים שוב. */
 const WAKING = "השרת מתעורר, זה יכול לקחת עד דקה…";
-function bar(text, button) { const b = $("#bar"), k = $("button", b); b.hidden = !text; $("span", b).textContent = text || ""; k.hidden = !button; k.onclick = button || null; }
+function bar(text, button, label = "רענון") { const b = $("#bar"), k = $("button", b); b.hidden = !text; $("span", b).textContent = text || ""; k.hidden = !button; k.textContent = label; k.onclick = button || null; }
 async function api(url, opt) {
   let r; const slow = setTimeout(() => bar(WAKING), 5000);
   try {
@@ -85,7 +87,7 @@ async function analyze() {
       for (const l of lines) if (l) await onEvent(JSON.parse(l), st);
     }
     if (!st.done) throw new Error("הבדיקה נקטעה. נסו שוב.");
-    last = st; report(st);
+    last = st; await keep(text, st); report(st);
   } catch (x) { idle(); say(x.message); $("#msg").scrollIntoView({ block: "center" }); }
   busy = false;
 }
@@ -125,8 +127,9 @@ function report(st, tab) {
   st.start.clauses.forEach(c => light(c.id, level(c.id)));
   words(v ? "עוד לא חותמים" : a ? "כמעט אפשר לחתום" : "לא נמצאו בעיות בחוזה", (v ? "יש סעיפים שמנוגדים לחוק. לחצו על חלון כדי לראות מה כתוב בו." : a ? "כדאי לתקן כמה סעיפים לפני החתימה." : "ייתכן שיש סעיפים שהמערכת לא מכירה, אז קראו שוב לפני החתימה.") + (ai ? ` מודל השפה הוסיף ${ai === 1 ? "הערה אחת" : ai + " הערות"} שכדאי לבדוק.` : ""),
     `<ul class="count"><li class="void"><b>${v}</b>מנוגדים לחוק</li><li class="attention"><b>${a}</b>כדאי לתקן</li><li class="ok"><b>${clean}</b>בלי הערות</li></ul>`);
-  const T = [["issues", `ממצאים (${d.findings.length})`], ["doc", "החוזה המלא"], ...(d.deadlines.length ? [["dates", "תאריכים"]] : []), ...(d.message ? [["letter", "הודעה למשכיר"]] : [])];
-  $("#report").innerHTML = `<div class="tabs" role="tablist">${T.map(([k, t]) => `<button role="tab" id="t-${k}" aria-controls="p-${k}">${t}</button>`).join("")}</div>
+  const S = d.summary, T = [["sum", "סיכום"], ["issues", `ממצאים (${d.findings.length})`], ["doc", "החוזה המלא"], ...(d.deadlines.length ? [["dates", "תאריכים"]] : []), ...(d.message ? [["letter", "הודעה למשכיר"]] : [])];
+  $("#report").innerHTML = `<div class="pdf noprint"><div><b>${esc(st.title || S.title)}</b><span>${st.kept ? "נשמר תחת «החוזים שלי», במכשיר הזה" : "הבדיקה לא נשמרה"}</span></div><button class="btn" id="pdf">הורדת דוח PDF</button></div><div class="tabs" role="tablist">${T.map(([k, t]) => `<button role="tab" id="t-${k}" aria-controls="p-${k}">${t}</button>`).join("")}</div>
+  <div class="pane" id="p-sum" role="tabpanel" aria-labelledby="t-sum">${insights(st)}</div>
   <div class="pane" id="p-issues" role="tabpanel" aria-labelledby="t-issues">${st.start.applies ? "" : `<p class="note">${esc(st.start.reason)}</p>`}${st.llm?.error ? `<p class="note">${esc(st.llm.error)}</p>` : ""}
    ${d.missing.length ? `<p class="note"><b>חסר בחוזה:</b> ${d.missing.map(esc).join(", ")}. החוק מונה את הפרטים האלה בתוספת השנייה.</p>` : ""}
    ${d.findings.map((f, i) => issue(f, i, st)).join("") || `<div class="card">אין מה לתקן לפי הבדיקות של המערכת.</div>`}
@@ -138,13 +141,75 @@ function report(st, tab) {
   $("#report").hidden = false; $("#words h1").focus({ preventScroll: true });
   const open = k => { T.forEach(([x]) => { $("#t-" + x).setAttribute("aria-selected", x === k); }); $$("#report .pane").forEach(p => p.hidden = p.id !== "p-" + k); };
   const jump = el => { el.scrollIntoView({ behavior: calm ? "auto" : "smooth", block: "start" }); el.classList.add("flash"); setTimeout(() => el.classList.remove("flash"), 1700); };
-  T.forEach(([k]) => $("#t-" + k).onclick = () => open(k)); open(tab || "issues");
+  T.forEach(([k]) => $("#t-" + k).onclick = () => open(k)); open(tab || "sum");
+  $("#pdf").onclick = e => pdf(st, e.target);
+  $("#p-sum").onclick = e => { const b = e.target.closest("[data-f]"); if (b) { open("issues"); jump($("#f-" + b.dataset.f)); } };
   $("#house").onclick = e => { const w = e.target.closest("[data-c]"); if (!w || busy) return; const i = d.findings.findIndex(f => f.clause == w.dataset.c); if (i >= 0) { open("issues"); jump($("#f-" + i)); } else { open("doc"); jump($("#c-" + w.dataset.c)); } };
   $("#p-doc").onclick = e => { if (e.target.dataset.i) { e.preventDefault(); open("issues"); jump($("#f-" + e.target.dataset.i)); } };
   $("#p-issues").onclick = e => { if (e.target.dataset.fix) copy(d.findings[e.target.dataset.fix].fix, e.target); };
   $("#again").onclick = () => { if (fresh) return location.reload(); $("#text").value = ""; $("#text").rows = 5; idle(); scrollTo(0, 0); };
   $("#print").onclick = () => { $$("#report details").forEach(x => x.open = true); print(); };
   $("#copy").onclick = e => copy(d.message, e.target); $("#ics").onclick = () => ics(d.deadlines);
+}
+const lines = (xs, cls) => `<ul class="${cls}">${xs.map(x => `<li>${esc(x)}</li>`).join("")}</ul>`;
+function insights(st) {
+  const d = st.done, S = d.summary, lab = id => st.start.clauses.find(c => c.id === id)?.label || "·";
+  const bad = d.findings.map((f, i) => [f, i]).filter(([f]) => f.level !== "info");
+  return `<div class="twobox"><section class="card yes"><h2>מה לעשות</h2>${lines(S.do, "tick")}</section><section class="card nope"><h2>מה לא לעשות</h2>${lines(S.dont, "cross")}</section></div>
+  <section class="card"><h2>מה לא תקין</h2>${bad.length ? `<ul class="rows">${bad.map(([f, i]) => `<li><button type="button" data-f="${i}"><span class="no ${f.level}">${esc(lab(f.clause))}</span><span>${esc(f.title)}<small>${LEVEL[f.level]}</small></span></button></li>`).join("")}</ul>` : "<p>לא נמצאו סעיפים שצריך לתקן.</p>"}</section>
+  <section class="card"><h2>מה נבדק ונמצא תקין</h2>${S.verified.length ? `<ul class="rows">${S.verified.map(v => `<li><span class="no ok">${esc(v.label || "·")}</span><span>${esc(v.text)}</span></li>`).join("")}</ul>` : "<p>אין בחוזה הזה סעיף שהמערכת יכולה לאשר בוודאות.</p>"}
+  ${S.quiet.length ? `<p class="fine"><b>בלי הערות:</b> ${S.quiet.map(q => `סעיף ${esc(q.label)} (${esc(q.text)})`).join(", ")}. לא נמצאה בהם בעיה, אבל זה לא אישור שהם תקינים.</p>` : ""}</section>`;
+}
+async function pdf(st, b) {
+  const old = b.textContent, d = st.done, s = st.start; b.disabled = true; b.textContent = "מכין את הדוח…";
+  try {
+    const title = (st.title || d.summary.title).slice(0, 120), at = new Date(st.at || Date.now()), day = `${at.getFullYear()}-${String(at.getMonth() + 1).padStart(2, "0")}-${String(at.getDate()).padStart(2, "0")}`;
+    const r = await post("/api/report", { title, date: day, reason: s.applies ? "" : s.reason, clauses: s.clauses, facts: s.facts, findings: d.findings, missing: d.missing, deadlines: d.deadlines, message: d.message, summary: d.summary });
+    const name = `דוח ${title}`.replace(/[^\p{L}\d ._-]/gu, "") + ".pdf", file = new File([await r.blob()], name, { type: "application/pdf" });
+    const save = () => { const a = document.createElement("a"); a.href = URL.createObjectURL(file); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 60e3); };
+    if (IOS && navigator.canShare?.({ files: [file] })) {          // באייפון ההורדה היא דרך חלון השיתוף, והוא נפתח רק בלחיצה
+      const share = () => navigator.share({ files: [file] }).then(() => bar("")).catch(x => x.name === "AbortError" ? bar("") : bar("הדוח מוכן.", share, "שמירה או שיתוף"));
+      await share();
+    } else save();
+  } catch (x) { bar(x.message, () => bar(""), "סגירה"); } finally { b.disabled = false; b.textContent = old; }
+}
+
+/* ---- מחסן החוזים: IndexedDB במכשיר בלבד, כי בחוזה יש פרטים אישיים ---- */
+const db = () => new Promise((ok, no) => { const r = indexedDB.open("clean-lease", 1); r.onupgradeneeded = () => r.result.createObjectStore("leases", { keyPath: "id" }); r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error); });
+async function store(mode, f) { const d = await db(); try { return await new Promise((ok, no) => { const t = d.transaction("leases", mode), q = f(t.objectStore("leases")); t.oncomplete = () => ok(q.result); t.onerror = t.onabort = () => no(t.error); }); } finally { d.close(); } }
+const all = () => store("readonly", s => s.getAll());
+async function keep(text, st) {
+  st.at = Date.now(); st.title = st.done.summary.title; st.kept = false;
+  if (!$("#keep").checked) return;
+  try {
+    const was = (await all()).find(x => x.text === text);             // אותו חוזה שנבדק שוב מתעדכן ולא מוכפל
+    if (was) st.title = was.st.title;
+    st.id = was?.id || crypto.randomUUID?.() || String(st.at); st.kept = true;
+    await store("readwrite", s => s.put({ id: st.id, text, st })); navigator.storage?.persist?.();
+  } catch { st.kept = false; }
+}
+const count = (st, l) => st.done.findings.filter(f => f.level === l).length;
+async function saved() {
+  const o = $("#list"); let xs; try { xs = (await all()).sort((a, b) => b.st.at - a.st.at); } catch { o.innerHTML = `<p class="note">הדפדפן לא מאפשר שמירה במכשיר, למשל בגלישה פרטית.</p>`; $("#findbox").hidden = true; return; }
+  $("#findbox").hidden = xs.length < 2; const q = $("#find").value.trim();
+  const hit = xs.filter(x => xs.length < 2 || !q || (x.st.title + " " + x.text).includes(q));
+  o.innerHTML = hit.map(({ id, st }) => { const v = count(st, "void"), a = count(st, "attention"); return `<article class="card lease" data-id="${esc(id)}"><div class="hd"><span class="no ${v ? "void" : a ? "attention" : "ok"}" aria-hidden="true">${v || a || "✓"}</span><div><h2>${esc(st.title)}</h2><p class="fine">נבדק ב־${new Date(st.at).toLocaleDateString("he-IL")} · ${v || a ? [v && `${v} מנוגדים לחוק`, a && `${a} כדאי לתקן`].filter(Boolean).join(" · ") : "לא נמצאו בעיות"}</p></div></div><div class="row"><button class="btn" data-do="open">פתיחה</button><button class="btn alt" data-do="pdf">PDF</button><button class="link" data-do="name">שינוי שם</button><button class="link" data-do="del">מחיקה</button></div></article>`; }).join("")
+    || `<div class="card">${xs.length ? "לא נמצא חוזה מתאים." : `עוד לא נבדקו חוזים במכשיר הזה. <a href="#check">בדיקת חוזה</a>`}</div>`;
+  o.onclick = async e => {
+    const k = e.target.dataset.do; if (!k) return; const card = e.target.closest("[data-id]"), x = xs.find(y => y.id === card.dataset.id);
+    if (k === "open") show(x);
+    if (k === "pdf") pdf(x.st, e.target);
+    if (k === "name") { const h = $("h2", card); h.innerHTML = `<input class="rename" maxlength="80" aria-label="שם החוזה">`; const i = $("input", h); i.value = x.st.title; i.focus(); i.select(); let gone = false;
+      const end = async ok => { if (gone) return; gone = true; if (ok && i.value.trim()) { x.st.title = i.value.trim(); await store("readwrite", s => s.put(x)); if (last?.id === x.id) last.title = x.st.title; } saved(); };
+      i.onkeydown = v => { if (v.key === "Enter") end(true); if (v.key === "Escape") end(false); }; i.onblur = () => end(true); }
+    if (k === "del") { await store("readwrite", s => s.delete(x.id)); saved(); bar("החוזה נמחק מהמכשיר.", async () => { bar(""); await store("readwrite", s => s.put(x)); saved(); }, "ביטול"); setTimeout(() => $("#bar span").textContent.startsWith("החוזה נמחק") && bar(""), 8000); }
+  };
+}
+$("#find").oninput = saved;
+function show(x) {
+  if (busy) return;
+  last = x.st; contract = x.text; $("#intake").hidden = $("#get").hidden = true; $("#scene").className = "night";
+  house(x.st.start.clauses, true); location.hash = "#check"; report(x.st); scrollTo(0, 0);
 }
 async function copy(t, b) { const old = b.textContent; try { await navigator.clipboard.writeText(t); b.textContent = "הועתק"; } catch { b.textContent = "לא הצלחתי להעתיק, סמנו ידנית"; } setTimeout(() => b.textContent = old, 2000); }
 function issue(f, i, st) {
@@ -261,18 +326,18 @@ addEventListener("beforeinstallprompt", e => { e.preventDefault(); offer = e; })
 addEventListener("appinstalled", () => { offer = null; $("#get").hidden = true; });
 async function install() {
   if (offer) { const e = offer; offer = null; e.prompt(); return; }
-  const li = (...x) => `<ol>${x.map(i => `<li>${i}</li>`).join("")}</ol>`, ios = /iPhone|iPad|iPod/.test(navigator.userAgent) || navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1;
+  const li = (...x) => `<ol>${x.map(i => `<li>${i}</li>`).join("")}</ol>`;
   const S = [["אייפון ואייפד", li("פותחים את האתר ב־Safari", "לוחצים על כפתור השיתוף (ריבוע עם חץ למעלה)", "בוחרים «הוספה למסך הבית»")],
     ["אנדרואיד", li("פותחים את האתר ב־Chrome", "לוחצים על שלוש הנקודות", "בוחרים «התקנת האפליקציה» או «הוספה למסך הבית»")],
     ["מחשב", li("פותחים את האתר ב־Chrome או ב־Edge", "לוחצים על סמל ההתקנה בקצה שורת הכתובת")]];
-  if (!ios) S.push(S.shift());
+  if (!IOS) S.push(S.shift());
   $("#how div").innerHTML = S.map(([h, b]) => `<h3>${h}</h3>${b}`).join(""); $("#how").showModal();
 }
 $("#install").onclick = install;
 
 /* ---- עדכון אוטומטי: גרסה חדשה נטענת לבד, אבל לא באמצע עבודה ---- */
 let fresh = false;
-const idling = () => !busy && !last && !$("#text").value && !$("#q").value && !$("#answers").children.length && !$("dialog[open]");
+const idling = () => !busy && !last && !$("#text").value && !$("#q").value && !$("#answers").children.length && !$("dialog[open], .rename");
 function update() { if (!fresh) return; if (idling()) location.reload(); else bar("יש גרסה חדשה של האפליקציה.", () => location.reload()); }
 if ("serviceWorker" in navigator) {
   const had = !!navigator.serviceWorker.controller;

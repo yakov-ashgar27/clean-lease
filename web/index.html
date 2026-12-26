@@ -11,6 +11,7 @@
 <nav class="bar" aria-label="ראשי">
  <a class="brand" href="#check">חוזה נקי</a>
  <a href="#check"><svg viewBox="0 0 24 24"><path d="M4 21V9l8-6 8 6v12h-5v-6H9v6z"/></svg>בדיקה</a>
+ <a href="#saved"><svg viewBox="0 0 24 24"><path d="M3 7h7l2 2h9v10H3zM7 14h10"/></svg>החוזים שלי</a>
  <a href="#ask"><svg viewBox="0 0 24 24"><path d="M4 5h16v11H11l-5 4v-4H4z"/></svg>שאלות</a>
  <a href="#lab"><svg viewBox="0 0 24 24"><path d="M10.5 4a6.5 6.5 0 1 0 0 13 6.5 6.5 0 0 0 0-13zM15.5 15.5 21 21"/></svg>מעבדה</a>
  <a href="#eval"><svg viewBox="0 0 24 24"><path d="M5 20v-7M12 20V5M19 20v-11"/></svg>מדידות</a>
@@ -28,15 +29,21 @@
    <label class="drop" for="file"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 16V5m0 0L7.5 9.5M12 5l4.5 4.5M5 15v4h14v-4"/></svg><b id="fl">העלאת חוזה או צילום</b><span>Word, ‏PDF, טקסט או תמונה, עד 8MB</span></label><input id="file" type="file" accept=".docx,.pdf,.txt,image/*" class="vh">
    <label for="text">או הדביקו כאן את הטקסט</label>
    <textarea id="text" rows="5" placeholder="1. תקופת השכירות היא 12 חודשים…"></textarea>
+   <label class="keep"><input type="checkbox" id="keep" checked>לשמור את הבדיקה במכשיר הזה</label>
    <button class="btn wide" id="go">בדיקת החוזה</button>
    <p id="msg" role="alert"></p>
    <p class="try">רק רוצים לראות? <button type="button" data-sample="problem">חוזה עם בעיות</button> <button type="button" data-sample="clean">חוזה תקין</button><br>חוזי מבחן: <button type="button" data-sample="test1">מבחן א׳</button> <button type="button" data-sample="test2">מבחן ב׳</button> <button type="button" data-sample="test3">מבחן ג׳</button> <button type="button" data-sample="test4">מבחן ד׳</button> <button type="button" data-sample="test5">מבחן ה׳</button> <button type="button" data-sample="test6">מבחן ו׳</button></p>
   </form>
   <p class="fine"><b>למי זה מתאים?</b> בעיקר לשוכרים. גם משכירים יכולים לבדוק כאן שהחוזה שלהם עומד בחוק לפני ששולחים אותו.</p>
-  <p class="fine">החוזה נבדק בזיכרון ולא נשמר בשרת. אם מוגדר מודל שפה, הטקסט נשלח גם אליו, ולכן כדאי למחוק קודם שמות ומספרי זהות.</p>
+  <p class="fine">השרת לא שומר את החוזה. הבדיקה נשמרת רק במכשיר שלכם, תחת "החוזים שלי", וכל מי שמשתמש בו יכול לראות אותה. אם מוגדר מודל שפה, הטקסט נשלח גם אליו, ולכן כדאי למחוק קודם שמות ומספרי זהות.</p>
  </div>
  <div id="get" class="wrap"><div class="card get"><div><h2>רוצים אותה כאפליקציה?</h2><p>אפשר להתקין בטלפון ובמחשב, בחינם ובלי חנות. היא מתעדכנת לבד.</p></div><button class="btn" id="install" type="button">התקנה</button></div></div>
  <div id="report" class="wrap" hidden></div>
+</section>
+<section id="v-saved" class="wrap page" hidden>
+ <h1>החוזים שלי</h1><p class="lead">כל חוזה שבדקתם נשמר כאן, במכשיר הזה בלבד. אפשר לפתוח אותו שוב, להוריד דוח PDF או למחוק.</p>
+ <label for="find" class="vh">חיפוש בחוזים</label><div class="ask" id="findbox"><input id="find" autocomplete="off" placeholder="חיפוש לפי כתובת, שם או מילה מהחוזה"></div>
+ <div id="list" aria-live="polite"></div>
 </section>
 <section id="v-ask" class="wrap page" hidden>
  <h1>מה רצית לשאול?</h1><p class="lead">הסוכן יחפש בחוק ובחוזה שבדקתם, ויפנה למדד או ללוח החגים כשצריך.</p>

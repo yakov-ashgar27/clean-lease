@@ -1,10 +1,13 @@
 """שרת האפליקציה. החוזה נשמר בזיכרון לזמן הבדיקה בלבד ולא נכתב לדיסק."""
+import asyncio
 import hashlib
 import json
 import re
 import time
 from collections import defaultdict, deque
+from datetime import date
 from pathlib import Path
+from typing import Literal
 
 from fastapi import FastAPI, HTTPException, Request, UploadFile
 from fastapi.concurrency import run_in_threadpool
@@ -12,7 +15,7 @@ from fastapi.responses import FileResponse, Response, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
-from . import agent, llm
+from . import agent, llm, report
 from .contract import read_file
 from .corpus import SOURCE_URL, sections
 from .evaluation import metrics, section_ranking
@@ -26,6 +29,7 @@ MAX_FILE = 8 * 1024 * 1024
 SHELL = ["index.html", "style.css", "app.js", "manifest.webmanifest", *sorted(f"{d}/{p.name}" for d in ("fonts", "icons") for p in (ROOT / "web" / d).iterdir())]
 VERSION = hashlib.sha256(b"".join((ROOT / "web" / f).read_bytes() for f in [*SHELL, "sw.js"])).hexdigest()[:8]
 app = FastAPI(title="חוזה נקי", docs_url="/api/docs", redoc_url=None)
+_pdf = asyncio.Lock()
 _hits: dict[str, deque] = defaultdict(deque)
 
 
@@ -94,6 +98,75 @@ async def analyze(c: Contract):
             yield json.dumps({"type": "error", "message": "הבדיקה נכשלה באמצע. נסו שוב."}, ensure_ascii=False) + "\n"
             raise
     return StreamingResponse(stream(), media_type="application/x-ndjson", headers={"Cache-Control": "no-store", "X-Accel-Buffering": "no"})
+
+
+class RClause(BaseModel):
+    id: int
+    label: str = Field("", max_length=12)
+    text: str = Field(max_length=60_000)
+
+
+class RDeposit(BaseModel):
+    kind: str = Field(max_length=60)
+    amount: float
+
+
+class RFacts(BaseModel):
+    rent: float | None = None
+    start: date | None = None
+    end: date | None = None
+    months: float | None = None
+    deposits: list[RDeposit] = Field([], max_length=20)
+
+
+class RFinding(BaseModel):
+    clause: int
+    section: str = Field(max_length=60)
+    level: Literal["void", "attention", "info"]
+    title: str = Field(max_length=300)
+    why: str = Field(max_length=2000)
+    fix: str = Field("", max_length=2000)
+    by: str = Field("", max_length=40)
+
+
+class RLine(BaseModel):
+    label: str = Field("", max_length=12)
+    text: str = Field(max_length=500)
+
+
+class RSummary(BaseModel):
+    verified: list[RLine] = Field([], max_length=60)
+    quiet: list[RLine] = Field([], max_length=200)
+    do: list[str] = Field([], max_length=30)
+    dont: list[str] = Field([], max_length=30)
+    cap: int = 0
+
+
+class RDeadline(BaseModel):
+    date: date
+    title: str = Field(max_length=200)
+    note: str = Field("", max_length=600)
+
+
+class Report(BaseModel):
+    title: str = Field("חוזה שכירות", max_length=120)
+    date: date
+    reason: str = Field("", max_length=600)
+    clauses: list[RClause] = Field(max_length=200)
+    facts: RFacts
+    findings: list[RFinding] = Field(max_length=100)
+    missing: list[str] = Field([], max_length=20)
+    deadlines: list[RDeadline] = Field([], max_length=20)
+    message: str = Field("", max_length=20_000)
+    summary: RSummary
+
+
+@app.post("/api/report")
+async def report_pdf(r: Report):
+    """הופך ניתוח ששמור במכשיר לקובץ PDF. שום דבר לא נשמר בשרת."""
+    async with _pdf:                                               # השרת קטן: דוח אחד בכל רגע
+        data = await run_in_threadpool(report.pdf, r)
+    return Response(data, media_type="application/pdf", headers={"Cache-Control": "no-store"})
 
 
 @app.post("/api/ask")

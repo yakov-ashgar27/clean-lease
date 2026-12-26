@@ -76,7 +76,7 @@ def cpi_linkage(amount: float, from_date: str, to_date: str = "") -> dict:
         return {"ok": True, "amount": amount, "linked_amount": r["to_value"], "change_percent": r["change_percent"],
                 "from_index": r["from_index_date"], "to_index": r["to_index_date"], "source": "הלמ״ס, מדד המחירים לצרכן"}
     except (httpx.HTTPError, KeyError, TypeError, ValueError) as e:
-        return {"ok": False, "error": f"שירות המדד של הלמ״ס לא זמין כרגע ({type(e).__name__})"}
+        return {"ok": False, "error": f"שירות המדד של הלמ״ס לא זמין כרגע"}
 
 
 def _holidays(y, m):
@@ -101,7 +101,7 @@ def date_info(day: str) -> dict:
         b = d
         while b.weekday() in (4, 5):
             b -= timedelta(days=1)
-        return {"ok": False, "date": day, "act_by": b.isoformat(), "error": f"לוח החגים לא זמין כרגע ({type(e).__name__}), נבדקו רק שישי ושבת"}
+        return {"ok": False, "date": day, "act_by": b.isoformat(), "error": f"לוח החגים לא זמין כרגע, נבדקו רק שישי ושבת"}
 
 
 def days_before(day: str, days: int) -> dict:

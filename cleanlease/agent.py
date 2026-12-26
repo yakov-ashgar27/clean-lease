@@ -10,6 +10,7 @@ from .corpus import by_structure, other_laws, section_map
 from .mcp_server import ToolBox
 from .retrieval import Retriever
 from .text import normalize
+from .summary import summarize
 
 BY_LLM = "מודל שפה"
 LAW = {c.id: c for c in by_structure()} | other_laws()
@@ -169,7 +170,8 @@ async def analyze(text: str, today: date | None = None, mode: str = "full", use_
         yield {"type": "deadlines", "steps": ctx.log, "items": dl}
         order = {"void": 0, "attention": 1, "info": 2}
         findings.sort(key=lambda f: (order[f.level], f.clause))
-        yield {"type": "done", "findings": [f.__dict__ for f in findings], "missing": completeness(clauses, facts), "deadlines": dl,
+        miss = completeness(clauses, facts)
+        yield {"type": "done", "findings": [f.__dict__ for f in findings], "missing": miss, "deadlines": dl, "summary": summarize(clauses, facts, findings, miss, dl, BY_LLM),
                "message": letter(findings, clauses), "tool_calls": len(tools.calls)}
 
 
