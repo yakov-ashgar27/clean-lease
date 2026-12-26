@@ -73,8 +73,14 @@ def test_answer_gets_the_right_section_and_rejects_uncited_ones():
             return {"content": self.text}
     q = "בעל הבית רוצה להיכנס לדירה בלי להודיע לי, מותר לו?"
     r = asyncio.run(agent.ask(q, contract, brain=B("a", "", "", "")))
-    assert "[17] (ניתן להתניה)" in seen[0] and "[חוזה 15]" in seen[0]
+    assert "[17] (החוזה רשאי לקבוע אחרת)" in seen[0] and "[חוזה 15]" in seen[0]
     assert [s["id"] for s in r["sources"]] == ["17"]
+    for wrong in ("לפי (סעיף 17) הסעיף בחוזה אינו תקף.", "לפי (סעיף 17) הסעיף בחוזה בטל."):
+        B.text = wrong
+        r = asyncio.run(agent.ask(q, contract, brain=B("a", "", "", "")))
+        assert r["brain"] == "כללים בלבד" and "רשאי לקבוע אחרת" in seen[-1]
+    B.text = "החוק (סעיף 17) דורש הודעה, אבל הסעיף בחוזה אינו בטל ולכן כדאי לתקן אותו."
+    assert asyncio.run(agent.ask(q, contract, brain=B("a", "", "", "")))["brain"] == "a"
     B.text = "לפי (סעיף 25ט(ב)) אסור."
     assert asyncio.run(agent.ask(q, contract, brain=B("a", "", "", "")))["brain"] == "כללים בלבד"
 
@@ -87,9 +93,14 @@ def test_gives_up_when_the_daily_quota_is_gone(groq):
     assert not slept
 
 
-def test_retries_a_malformed_tool_call_once(groq):
+def test_malformed_tool_calls_get_feedback_then_the_other_model(groq):
     sent, plan, _ = groq
-    plan += [httpx.Response(400, json={"error": {"code": "tool_use_failed"}})] * 2
+    bad = httpx.Response(400, json={"error": {"code": "tool_use_failed", "message": "bad json", "failed_generation": "secret"}})
+    plan += [bad] * 2
+    asyncio.run(brain().chat([{"role": "user", "content": "q"}], [{}]))
+    assert [x["model"][-4:] for x in sent] == ["120b", "120b", "-20b"]
+    assert "bad json" in sent[1]["messages"][-1]["content"] and "secret" not in str(sent) and len(sent[2]["messages"]) == 2
+    plan += [bad] * 4
     with pytest.raises(llm.LLMError, match="400"):
-        asyncio.run(brain().chat([]))
-    assert len(sent) == 2
+        asyncio.run(brain().chat([], [{}]))
+
