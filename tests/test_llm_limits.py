@@ -74,8 +74,8 @@ def test_answer_gets_the_right_section_and_rejects_uncited_ones():
     q = "בעל הבית רוצה להיכנס לדירה בלי להודיע לי, מותר לו?"
     r = asyncio.run(agent.ask(q, contract, brain=B("a", "", "", "")))
     assert "[17] (החוזה רשאי לקבוע אחרת)" in seen[0] and "[חוזה 15]" in seen[0]
-    assert [s["id"] for s in r["sources"]] == ["17"]
-    for wrong in ("לפי (סעיף 17) הסעיף בחוזה אינו תקף.", "לפי (סעיף 17) הסעיף בחוזה בטל."):
+    assert [s["id"] for s in r["sources"]] == ["17"] and "מותר לשנות בהסכמה" in r["answer"]
+    for wrong in ("לפי (סעיף 17) החוזה לא יכול לגרוע מזכויות השוכר.", "לפי (סעיף 17) הסעיף בחוזה אינו תקף.", "לפי (סעיף 17) הסעיף בחוזה בטל."):
         B.text = wrong
         r = asyncio.run(agent.ask(q, contract, brain=B("a", "", "", "")))
         assert r["brain"] == "כללים בלבד" and "רשאי לקבוע אחרת" in seen[-1]

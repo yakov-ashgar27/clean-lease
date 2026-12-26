@@ -193,7 +193,7 @@ async def review(brain, ctx, clauses, facts, findings, evidence):
 
 
 FIXED, OPEN = "החוזה לא רשאי לגרוע מזה לרעת השוכר", "החוזה רשאי לקבוע אחרת"
-SAYS_VOID = re.compile(r"(?:אינו|אינה|לא|איננו|אינם) (?:תקף|תקפה|תקפים|חוקי|מחייב)|חסר(?:ת)? תוקף|גובר על|(?<!אינו )(?<!לא )(?<!איננו )(?<![א-ת])בטל(?:ה)?(?![א-ת])")
+SAYS_VOID = re.compile(r"(?:אינו|אינה|לא) (?:יכול|יכולה|רשאי|רשאית) לגרוע|אינו מאפשר זאת|(?:אינו|אינה|לא|איננו|אינם) (?:תקף|תקפה|תקפים|חוקי|מחייב)|חסר(?:ת)? תוקף|גובר על|(?<!אינו )(?<!לא )(?<!איננו )(?<![א-ת])בטל(?:ה)?(?![א-ת])")
 
 
 def _cited(text, i):
@@ -251,5 +251,8 @@ async def answer(brain, ctx, question, mine, facts, verified=None):
         if attempt:
             raise LLMError(f"המבקר דחה את התשובה פעמיים: {problem}")
         msgs.append({"role": "user", "content": f"התשובה נדחתה בבדיקה: {problem}. כתוב תשובה מתוקנת בלי להזכיר את הבדיקה."})
+    open_rule = [f for f in verified.get(main, []) if not non_waivable(f.section)]
+    if open_rule:      # הקביעה המשפטית הזאת נכתבת בקוד ולא על ידי המודל
+        text += f"\n\nשימו לב: את הכלל שבסעיף {open_rule[0].section} מותר לשנות בהסכמה. אם תחתמו על החוזה כמו שהוא, ייתכן שסעיף {main} בו יחייב אתכם, ולכן כדאי לתקן אותו לפני החתימה."
     cites = [c for i, c in law.items() if i in seen and _cited(text, i)]
     return text, [{"id": c.id, "section": c.section, "title": c.title, "text": c.text} for c in cites]
