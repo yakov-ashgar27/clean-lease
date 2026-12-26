@@ -69,7 +69,7 @@ def critic(f: Finding, evidence: set, applies: bool, reason: str, clause_text: s
             if total <= cap + 1:
                 f.critic.append(f"לפי החישוב הערובות הכרוכות בהוצאה כספית הן {total:,.0f} ₪, והתקרה היא {cap:,.0f} ₪. שטר חוב וערב אישי לא נספרים")
                 return f
-        if f.section == "25י(ה)" and 0 < max(days_in(text), default=0) <= 60:
+        if f.section == "25י(ה)" and 0 < max(days_in(clause_text), default=0) <= 60:
             f.critic.append("המועד שבחוזה הוא עד 60 ימים, כמו בחוק")
             return f
         if f.level != "info":
