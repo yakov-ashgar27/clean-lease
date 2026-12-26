@@ -46,4 +46,4 @@ def test_model_cannot_overrule_the_deposit_calculation():
         return [e async for e in agent.analyze(LEASE % "16,200", brain=b)]
     ev = asyncio.run(go())
     assert "שטר חוב" in str(next(e for e in ev if e["type"] == "critic")["dropped"])
-    assert [(f["section"], f["level"]) for f in ev[-1]["findings"]] == [("25י(ד)", "attention")] and not ev[-1]["message"]
+    assert [(f["section"], f["level"]) for f in ev[-1]["findings"]] == [("25י(ד)", "info")] and not ev[-1]["message"]

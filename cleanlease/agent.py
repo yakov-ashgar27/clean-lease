@@ -4,7 +4,7 @@ import re
 from datetime import date
 
 from . import llm
-from .checks import CHECKS, GENERAL, Finding, base, non_waivable
+from .checks import CHECKS, GENERAL, Finding, base, non_waivable, days_in
 from .contract import Clause, as_chunks, canonical, extract_facts, split_clauses
 from .corpus import by_structure, other_laws, section_map
 from .mcp_server import ToolBox
@@ -69,9 +69,12 @@ def critic(f: Finding, evidence: set, applies: bool, reason: str, clause_text: s
             if total <= cap + 1:
                 f.critic.append(f"לפי החישוב הערובות הכרוכות בהוצאה כספית הן {total:,.0f} ₪, והתקרה היא {cap:,.0f} ₪. שטר חוב וערב אישי לא נספרים")
                 return f
-        if f.level == "void":
-            f.level = "attention"
-            f.critic.append("רק מודל השפה מצא את זה ואין כלל שמאמת, ולכן זו המלצה לבדיקה")
+        if f.section == "25י(ה)" and 0 < max(days_in(text), default=0) <= 60:
+            f.critic.append("המועד שבחוזה הוא עד 60 ימים, כמו בחוק")
+            return f
+        if f.level != "info":
+            f.level = "info"
+            f.critic.append("רק מודל השפה מצא את זה ואין כלל שמאמת, ולכן זו הערה לבדיקה ולא ממצא")
     if f.level == "void" and not non_waivable(f.section):
         f.level = "attention"
         f.critic.append("הסעיף ניתן להתניה, ולכן זו המלצה ולא הפרה")

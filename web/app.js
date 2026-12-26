@@ -119,11 +119,11 @@ function stepLong(s) {
 
 function report(st, tab) {
   const d = st.done, by = {}; d.findings.forEach(f => (by[f.clause] ??= []).push(f));
-  const n = l => d.findings.filter(f => f.level === l).length, v = n("void"), a = n("attention");
+  const n = l => d.findings.filter(f => f.level === l).length, v = n("void"), a = n("attention"), ai = d.findings.filter(f => f.by === "מודל שפה").length;
   const level = id => ["void", "attention"].find(l => (by[id] || []).some(f => f.level === l)) || "ok";
   const clean = st.start.clauses.filter(c => level(c.id) === "ok").length;
   st.start.clauses.forEach(c => light(c.id, level(c.id)));
-  words(v ? "עוד לא חותמים" : a ? "כמעט אפשר לחתום" : "לא נמצאו בעיות בחוזה", v ? "יש סעיפים שמנוגדים לחוק. לחצו על חלון כדי לראות מה כתוב בו." : a ? "כדאי לתקן כמה סעיפים לפני החתימה." : "ייתכן שיש סעיפים שהמערכת לא מכירה, אז קראו שוב לפני החתימה.",
+  words(v ? "עוד לא חותמים" : a ? "כמעט אפשר לחתום" : "לא נמצאו בעיות בחוזה", (v ? "יש סעיפים שמנוגדים לחוק. לחצו על חלון כדי לראות מה כתוב בו." : a ? "כדאי לתקן כמה סעיפים לפני החתימה." : "ייתכן שיש סעיפים שהמערכת לא מכירה, אז קראו שוב לפני החתימה.") + (ai ? ` מודל השפה הוסיף ${ai === 1 ? "הערה אחת" : ai + " הערות"} שכדאי לבדוק.` : ""),
     `<ul class="count"><li class="void"><b>${v}</b>מנוגדים לחוק</li><li class="attention"><b>${a}</b>כדאי לתקן</li><li class="ok"><b>${clean}</b>בלי הערות</li></ul>`);
   const T = [["issues", `ממצאים (${d.findings.length})`], ["doc", "החוזה המלא"], ...(d.deadlines.length ? [["dates", "תאריכים"]] : []), ...(d.message ? [["letter", "הודעה למשכיר"]] : [])];
   $("#report").innerHTML = `<div class="tabs" role="tablist">${T.map(([k, t]) => `<button role="tab" id="t-${k}" aria-controls="p-${k}">${t}</button>`).join("")}</div>

@@ -81,7 +81,7 @@ python eval/run_retrieval.py && python eval/run_agent.py && python eval/run_exte
 | `cleanlease/` | המנוע (`retrieval.py`, `text.py`, `corpus.py`), הסוכן (`agent.py`, `checks.py`, `llm.py`), הכלים ושרת ה־MCP, והשרת (`server.py`) |
 | `corpus/` | נוסח החוק, תיאורים יומיומיים ומילון נרדפות |
 | `eval/` | סטי השאלות, החוזים, סקריפטי המדידה והתוצאות |
-| `tests/` | 58 בדיקות אוטומטיות |
+| `tests/` | 59 בדיקות אוטומטיות |
 | `web/` | האפליקציה, כולל 8 חוזים לדוגמה בלי פרטים אישיים |
 | `docs/` | מדריך להצגה ולהגנה |
 

@@ -75,3 +75,11 @@ def test_fair_versions_are_not_flagged(clause):
 def test_a_line_that_starts_with_signing_date_stays_in_its_clause():
     c = split_clauses("1. דירה בחיפה עם שני חדרים.\n2. שכר הדירה צמוד למדד הידוע ביום\nחתימת ההסכם ולא יפחת.\n3. תקופה של שנה אחת מהיום.")
     assert "ולא יפחת" in c[1].text and len(c) == 3
+
+
+def test_model_cannot_invent_a_late_return():
+    t = "הפיקדון יוחזר לשוכר בתוך 60 ימים ממועד סיום השכירות."
+    f = lambda text: agent.critic(agent.Finding(1, "25י(ה)", "void", "חזרת ערובה", "מאוחר", by=agent.BY_LLM), {"25י"}, True, "", text)
+    assert not f(t).confirmed
+    late = f(t.replace("60", "120"))
+    assert late.confirmed and late.level == "info"
