@@ -89,8 +89,17 @@ def ocr(img) -> str:
     elif max(img.size) < 2400:
         z = 2400 / max(img.size)
         img = img.resize((round(img.width * z), round(img.height * z)))
-    t = pytesseract.image_to_string(img, lang="heb+eng", config="--psm 6", timeout=90)
-    return re.sub(r"[\u200e\u200f]?n[\"']+w[\u200e\u200f]?", 'ש"ח', t)
+    # עברית בלבד: יחד עם אנגלית המנוע קורא לפעמים מילה עברית באותיות לטיניות ("אם" הופך ל־DX)
+    return fix_ocr(pytesseract.image_to_string(img, lang="heb", config="--psm 6", timeout=90))
+
+
+def fix_ocr(t: str) -> str:
+    """טעויות קבועות של זיהוי עברית: גרשיים שנקראו כ־יי, ורעש של מסך או שוליים."""
+    t = re.sub(r"[\u200e\u200f\u0591-\u05c7]", lambda m: m[0] if m[0] == "־" else "", t)
+    t = re.sub(r"(?<=\d)(\s*)ש(?:יי|י|''|״|\"|'){1,2}ח\b|(?<=\d)(\s*)שח\b", ' ש"ח', t)
+    t = re.sub(r"\bת(?:יי|י|''|״|\"|'){1,2}ז\b", 'ת"ז', t)
+    t = re.sub(r"(\d\s*ב)מר(?:[^\sא-ת\d]|\b)(?=\s*\d{4})", r"\1מרץ", t)
+    return "\n".join(ln for ln in t.split("\n") if not ln.strip() or re.search(r"[א-ת]{2,}", ln))
 
 
 HEAD = re.compile(r"^\s*(?:סעיף\s+)?((?:\d{1,2}|[א-ת])(?:\.\d{1,2}){0,2})\s*[.):\-](?!\d)\s*(?=\S)")
@@ -128,7 +137,10 @@ def split_clauses(text: str) -> list[Clause]:
 
     numbered = sum(bool(HEAD.match(x) or SUB.match(x)) for x in lines) >= 3
     last, signed = 0, False
+    second = any(re.match(r"2[.)]?\s+[א-ת]", x) for x in lines)
     for ln in lines:
+        if not last and second and re.match(r"1\s+[א-ת]", ln):          # OCR הפיל את הנקודה שאחרי הסעיף הראשון
+            ln = "1. " + ln[1:].strip()
         m = re.match(r"(\d{1,2})([.)]?)\s+(?=[א-ת])", ln)          # OCR מפיל לפעמים ספרה או נקודה: אחרי 9 מופיע "0."
         if m and last and int(m[1]) != last + 1 and m[2] and int(m[1]) == (last + 1) % 10 and last >= 9:
             ln = f"{last + 1}. {ln[m.end():]}"
@@ -147,6 +159,8 @@ def split_clauses(text: str) -> list[Clause]:
             cur, label, signed = [ln], "", True
             continue
         m = SUB.match(ln) or HEAD.match(ln)
+        if not ln and numbered and label:            # בצילום יש שורה ריקה בין כותרת הסעיף לגוף שלו
+            continue
         if m or not ln or not numbered:
             if m or cur and (not ln or not numbered):
                 flush()
@@ -204,8 +218,11 @@ def extract_facts(clauses: list[Clause]) -> Facts:
                 ds, term = [], ""
             if len(ds) >= 2 and ds[1] > ds[0] and not f.end:
                 f.start, f.end = ds[0], ds[1]
-            elif ds and not f.start:
-                f.start = ds[0]
+            elif ds and not f.start and not f.end:
+                if re.search(r"(?:עד|תסתיים|יסתיים|תום)\D{0,25}$", t[: re.search(DATE, t).start()]):      # רק תאריך הסיום נקרא
+                    f.end = ds[0]
+                else:
+                    f.start = ds[0]
             m = re.search(r"(?:תקופ\w+|למשך|בת|של)[^.\d]{0,25}?" + NUM_RE + r"\s*חודשים", term)
             if m and not f.months:
                 f.months = num(m.group(1))
@@ -225,6 +242,8 @@ def extract_facts(clauses: list[Clause]) -> Facts:
             f.special = m.group(0)
     if f.start and f.months and not f.end:
         f.end = add_months(f.start, int(f.months)) - timedelta(days=1)
+    if f.end and f.months and not f.start:
+        f.start = add_months(f.end + timedelta(days=1), -int(f.months))
     if f.start and f.end:
         days = (f.end - f.start).days + 1
         whole = next((n for n in range(1, 181) if add_months(f.start, n) - timedelta(days=1) == f.end or add_months(f.start, n) == f.end), None)

@@ -12,7 +12,7 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 from cleanlease import agent, llm, tools
 from cleanlease.checks import Finding, non_waivable
-from cleanlease.contract import canonical, extract_facts, fix_pdf, split_clauses
+from cleanlease.contract import canonical, extract_facts, fix_ocr, fix_pdf, split_clauses
 from cleanlease.corpus import CHUNKERS, section_map, other_laws
 from cleanlease.evaluation import metrics, pr_curve
 from cleanlease.mcp_server import ToolBox
@@ -108,6 +108,12 @@ def test_parsing():
     assert (f.rent, f.months, [d["amount"] for d in f.deposits]) == (4500, 12, [13500])   # שטר חוב לא נספר
     assert canonical("בעל הדירה ירשה לדייר") == "המשכיר ירשה לשוכר"
     assert fix_pdf(".5 השוכר) להלן: X(") == "5. השוכר (להלן: X)"
+    # צילום: גרשיים שנקראו כ־יי, "מרץ" שנקטע, ורעש של מסך הטלפון
+    assert fix_ocr("₪ +46 0\nת״ז: תייז 12, 4,600 שייח מיום 15 במר) 2027\n1") == 'ת"ז: ת"ז 12, 4,600 ש"ח מיום 15 במרץ 2027'
+    photo = split_clauses("הסכם שכירות של דירה בחיפה\n1 תקופה\n\nתקופה של שנה, תסתיים ביום 14.3.2028.\n\n2. ביטוח\n\nהשוכר יבטח את תכולתו בלבד.\n3. מגורים\n\nהדירה מיועדת למגורים בלבד.\n4. הודעות יישלחו בכתב בלבד.")
+    assert [c.label for c in photo] == ["", "1", "2", "3", "4"]
+    f = extract_facts(photo)
+    assert (str(f.start), str(f.end)) == ("2027-03-15", "2028-03-14")          # רק תאריך הסיום נקרא
 
 
 def test_end_to_end():
