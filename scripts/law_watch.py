@@ -64,9 +64,14 @@ def crawl(start, wanted, get, allowed, delay=DELAY):
 
 
 def changed(page_text):
-    """הקטעים שהנוסח שלהם במאגר כבר לא מופיע בעמוד."""
-    text = plain(page_text)
-    return [f"{s.id}: {line[:70]}" for s in sections() for line in s.body.split("\n") if len(k := plain(re.sub(r"^\([א-ת]\) ", "", line))) > 20 and k[:200] not in text]
+    """משפטים מהמאגר שכבר לא מופיעים בעמוד. רשימות ממוספרות נבדקות פריט־פריט, כי המספור מוצג שם אחרת."""
+    text, out = plain(page_text), []
+    for s in sections():
+        for part in re.split(r"\n|\([א-ת\d]+\)|[;:]", s.body):
+            k = plain(part)
+            if len(k) > 14 and k not in text:
+                out.append(f"{s.id}: {part.strip()[:90]}")
+    return out
 
 
 def main():
@@ -80,8 +85,7 @@ def main():
         print("robots.txt לא מתיר לקרוא את העמוד")
         return 0
     diff = changed(" ".join(pages[start].text))
-    total = sum(len(s.body.split("\n")) for s in sections())
-    print(f"## מעקב חוק\n\nנסרקו {len(pages)} עמודים. {total - len(diff)} מתוך {total} קטעים זהים לנוסח שבמאגר.\n")
+    print(f"## מעקב חוק\n\nנסרקו {len(pages)} עמודים. {len(diff)} משפטים שונים מהנוסח שבמאגר.\n")
     print("\n".join(f"- לבדוק: {d}" for d in diff) or "אין שינוי.")
     for u, p in pages.items():
         print(f"\nקישורים מ־{urlparse(u).path.split('/')[-1]}: {len(p.links)}")
