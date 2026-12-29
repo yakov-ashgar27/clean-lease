@@ -67,6 +67,14 @@ def plain() -> dict[str, str]:
     return dict(x.split(": ", 1) for x in lines if x and x[0] != "#")
 
 
+ADMIN = re.compile(r" או על סכום אחר שקבע שר המשפטים.*?הסכום המעודכן| ?\((?:5|8)\) (?:חוזה שכירות למגורים מסוג אחר|פרטים נוספים) שקבע שר המשפטים[^;()]*|,? כהגדרתו בחוק [^;]*?–\d{4},?")
+
+
+def indexed(line: str) -> str:
+    """מה שנכנס לאינדקס: בלי סמכויות של השר ומנגנון העדכון, שמאריכים את הקטע ולא עוזרים לשוכר. הציטוט המוצג תמיד מלא."""
+    return ADMIN.sub("", line)
+
+
 def by_structure() -> list[Chunk]:
     """קטע לכל סעיף קטן, עם כותרת הסעיף כהקשר."""
     out = []
@@ -74,7 +82,7 @@ def by_structure() -> list[Chunk]:
         for line in s.body.split("\n"):
             m = re.match(r"\(([א-ת])\) ", line)
             cid = f"{s.id}({m.group(1)})" if m else s.id
-            out.append(Chunk(cid, line, f"{s.title}. {line}", (s.id,), s.title, s.group))
+            out.append(Chunk(cid, line, f"{s.title}. {indexed(line)}", (s.id,), s.title, s.group))
     return out
 
 

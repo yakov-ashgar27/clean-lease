@@ -18,10 +18,10 @@
   },
   "TF-IDF בלבד": {
    "precision": 1.0,
-   "recall": 0.814,
-   "f1": 0.898,
+   "recall": 0.88,
+   "f1": 0.936,
    "planted": 167,
-   "found": 136,
+   "found": 147,
    "false_alarms": 0
   },
   "וקטורי בלבד": {
@@ -52,18 +52,18 @@
   },
   "TF-IDF בלבד": {
    "precision": 1.0,
-   "recall": 0.94,
-   "f1": 0.969,
+   "recall": 1.0,
+   "f1": 1.0,
    "planted": 168,
-   "found": 158,
+   "found": 168,
    "false_alarms": 0
   },
   "וקטורי בלבד": {
    "precision": 1.0,
-   "recall": 0.94,
-   "f1": 0.969,
+   "recall": 1.0,
+   "f1": 1.0,
    "planted": 168,
-   "found": 158,
+   "found": 168,
    "false_alarms": 0
   }
  },
@@ -78,18 +78,18 @@
   },
   "BM25 בלבד": {
    "precision": 1.0,
-   "recall": 0.862,
-   "f1": 0.926,
+   "recall": 0.946,
+   "f1": 0.972,
    "planted": 167,
-   "found": 144,
+   "found": 158,
    "false_alarms": 0
   },
   "TF-IDF בלבד": {
    "precision": 1.0,
-   "recall": 0.862,
-   "f1": 0.926,
+   "recall": 0.892,
+   "f1": 0.943,
    "planted": 167,
-   "found": 144,
+   "found": 149,
    "false_alarms": 0
   },
   "וקטורי בלבד": {
