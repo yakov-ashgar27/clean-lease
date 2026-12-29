@@ -47,13 +47,17 @@
 </section>
 <section id="v-ask" class="wrap page" hidden>
  <h1>מה רצית לשאול?</h1><p class="lead">הסוכן יחפש בחוק ובחוזה שבדקתם, ויפנה למדד או ללוח החגים כשצריך.</p>
- <form id="qform"><label for="q" class="vh">השאלה</label><div class="ask"><input id="q" maxlength="500" autocomplete="off" placeholder="כמה פיקדון מותר לבקש ממני?"><button class="btn">שליחה</button></div><div class="chips" id="qs"></div></form>
+ <form id="qform"><label for="q" class="vh">השאלה</label><div class="ask"><input id="q" maxlength="500" autocomplete="off" placeholder="כמה פיקדון מותר לבקש ממני?"><button class="btn alt mic" id="mic" type="button" aria-label="שאלה בקול" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4a2.5 2.5 0 0 1 2.5 2.5v5a2.5 2.5 0 0 1-5 0v-5A2.5 2.5 0 0 1 12 4zM6 11.5a6 6 0 0 0 12 0M12 17.5V21"/></svg></button><button class="btn">שליחה</button></div><p class="fine" id="heard" role="status" hidden></p><div class="chips" id="qs"></div></form>
  <div id="answers" aria-live="polite"></div>
 </section>
 <section id="v-lab" class="wrap page" hidden>
- <h1>מעבדת אחזור</h1><p class="lead">כך מנוע החיפוש מגיע מהשאלה שלכם לסעיף בחוק, שלב אחר שלב ועם המספרים האמיתיים.</p>
- <form id="lform"><label for="lq" class="vh">שאילתה</label><div class="ask"><input id="lq" maxlength="300" autocomplete="off" value="בעל הבית מכר את הדירה, אני חייב לצאת?"><button class="btn">חיפוש</button></div></form>
- <div id="labout" aria-live="polite"></div>
+ <h1>מעבדת אחזור</h1><p class="lead">כאן רואים איך המנוע עובד, עם המספרים האמיתיים.</p>
+ <div class="tabs" id="labtabs" role="tablist"><button role="tab" data-l="flow" aria-controls="l-flow">מהשאלה לסעיף</button><button role="tab" data-l="bool" aria-controls="l-bool">חיפוש בוליאני</button><button role="tab" data-l="map" aria-controls="l-map">מפת החוק</button><button role="tab" data-l="lang" aria-controls="l-lang">מילים ושפה</button><button role="tab" data-l="course" aria-controls="l-course">מושגים מהקורס</button></div>
+ <div id="l-flow" role="tabpanel"><form id="lform"><label for="lq" class="vh">שאילתה</label><div class="ask"><input id="lq" maxlength="300" autocomplete="off" value="בעל הבית מכר את הדירה, אני חייב לצאת?"><button class="btn">חיפוש</button></div></form>
+ <div id="labout" aria-live="polite"></div></div>
+ <div id="l-bool" role="tabpanel" hidden><p class="lead">כאן אין ציון ואין דירוג. סעיף מתאים לביטוי או לא. אפשר לכתוב "וגם", "או", "לא", סוגריים, ביטוי במירכאות וכוכבית בסוף מילה.</p>
+  <form id="bform"><label for="bq" class="vh">ביטוי בוליאני</label><div class="ask"><input id="bq" maxlength="200" autocomplete="off" value="ערובה וגם (מימוש או השבה)"><button class="btn">חיפוש</button></div><div class="chips" id="bs"></div></form><div id="boolout" aria-live="polite"></div></div>
+ <div id="l-map" role="tabpanel" hidden></div><div id="l-lang" role="tabpanel" hidden></div><div id="l-course" role="tabpanel" hidden></div>
 </section>
 <section id="v-eval" class="wrap page" hidden><h1>כמה זה טוב?</h1><div id="evalout"></div></section>
 </main>

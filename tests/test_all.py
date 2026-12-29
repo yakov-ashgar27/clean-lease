@@ -199,7 +199,7 @@ def test_server():
     assert c.post("/api/extract", files={"file": ("a.pdf", b"broken")}).status_code == 422
     assert c.post("/api/extract", files={"file": ("a.txt", b"x" * (8 * 1024 * 1024 + 1))}).status_code == 413
     lab = c.get("/api/lab", params={"q": "פיקדון"}).json()
-    assert set(lab["models"]) == {"tfidf", "bm25", "lsa", "ngram", "full"}
+    assert set(lab["models"]) == {"tfidf", "bm25", "ql", "lsa", "dense", "ngram", "full"}
     assert c.post("/api/metrics", json={"ranked": ["25", "17"], "relevant": ["25"]}).json()["P@1"] == 1
     assert c.get("/../cleanlease/llm.py").status_code == 404
 

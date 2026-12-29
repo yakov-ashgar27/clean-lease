@@ -21,6 +21,7 @@ def run(r, qs, **kw):
 
 def main():
     raw, old, new = Retriever(), Retriever("expanded"), Retriever("all")
+    new.weights = None                       # "החדש" כאן הוא הדור הראשון. השאלות האלה שימשו אחר כך לאימון המדרג
     exp = {"BM25 בלבד": (raw, dict(mode="bm25")), "וקטורי בלבד (LSA)": (raw, dict(mode="lsa")), "המנוע הקודם": (old, dict(mode="full", use_ngram=False)),
            "המנוע החדש": (new, dict(mode="full"))}
     out = {name: {"n": len(qs), "models": {n: run(r, qs, **kw) for n, (r, kw) in exp.items()}} for name, qs in (("all", H), ("lease", LEASE))}

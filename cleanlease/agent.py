@@ -4,9 +4,11 @@ import re
 from datetime import date
 
 from . import llm
+from .classify import TOPICS, absent, topics_of
 from .checks import CHECKS, GENERAL, Finding, base, non_waivable, days_in
 from .contract import Clause, as_chunks, canonical, extract_facts, split_clauses
 from .corpus import by_structure, other_laws, section_map
+from .feedback import adjust
 from .mcp_server import ToolBox
 from .retrieval import Retriever
 from .text import normalize
@@ -30,6 +32,11 @@ class Context:
         out = await self.tools.call(name, **args)
         self.log.append({"type": "tool", "tool": name, "args": args, "result": out})
         return out
+
+
+def boiler(c):
+    """סעיף פתיחה או חתימה, שאין בו התחייבות."""
+    return bool(BOILER.search(c.text) and len(c.text) < 400 and not re.search(r"ישלם|רשאי|מתחייב", c.text))
 
 
 def applicability(f):
@@ -144,7 +151,7 @@ async def analyze(text: str, today: date | None = None, mode: str = "full", use_
     async with ToolBox() as tools:
         ctx = Context(clauses, facts, tools, today or date.today())
         for c in ctx.clauses:
-            if BOILER.search(c.text) and len(c.text) < 400 and not re.search(r"ישלם|רשאי|מתחייב", c.text):
+            if boiler(c):
                 yield {"type": "skip", "clause": c.id, "why": "סעיף פתיחה, אין צורך באחזור"}
                 continue
             ctx.log = []
@@ -171,8 +178,9 @@ async def analyze(text: str, today: date | None = None, mode: str = "full", use_
         order = {"void": 0, "attention": 1, "info": 2}
         findings.sort(key=lambda f: (order[f.level], f.clause))
         miss = completeness(clauses, facts)
+        topics = topics_of(clauses, boiler)
         yield {"type": "done", "findings": [f.__dict__ for f in findings], "missing": miss, "deadlines": dl, "summary": summarize(clauses, facts, findings, miss, dl, BY_LLM),
-               "message": letter(findings, clauses), "tool_calls": len(tools.calls)}
+               "message": letter(findings, clauses), "tool_calls": len(tools.calls), "topics": {k: TOPICS[v] for k, v in topics.items() if v != "gen"}, "absent": absent(clauses, topics)}
 
 
 async def _check(ctx, c, sections, evidence):
@@ -217,13 +225,14 @@ def letter(findings, clauses):
     return "\n".join(lines + ["", "אם נוח לך לדבר על זה, אני זמין. תודה!"])
 
 
-async def ask(question: str, contract: str = "", brain=None):
+async def ask(question: str, contract: str = "", brain=None, marks=()):
     """שאלה חופשית. הסוכן מחליט אם לחפש בחוק, בחוזה, או להפעיל כלי אחר."""
     brain = brain if brain is not None else llm.from_env()
     clauses = split_clauses(contract) if contract else []
     facts = extract_facts(clauses) if clauses else None
     async with ToolBox() as tools:
         ctx = Context(clauses, facts, tools, date.today())
+        ctx.marks = list(marks)
         mine = Retriever(chunks=as_chunks(clauses)).search(question, k=3)["hits"] if len(clauses) > 1 else []
         verified = await _verified(ctx, mine)
         if brain:
@@ -234,6 +243,9 @@ async def ask(question: str, contract: str = "", brain=None):
                 ctx.log.append({"type": "think", "text": f"המודל לא זמין ({e}). עובר למענה לפי מקורות בלבד."})
         extra = await _route(ctx, question)
         r = await ctx.call("search_law", query=question, k=4)
+        r["hits"], note = adjust(question, r["hits"], ctx.marks, LAW)
+        if note:
+            ctx.log.append({"type": "think", "text": note})
         hits = [h for h in r["hits"] if h["score"] >= 0.45 and h["coverage"] > 0.05][:3]
         near = {h["section"] for h in r["hits"]}
         checked = [(k, f) for k, fs in verified.items() for f in fs if base(f.section) in near or " לחוק" in f.section]
@@ -246,7 +258,7 @@ async def ask(question: str, contract: str = "", brain=None):
         elif not hits:
             text = "לא מצאתי תשובה במקורות. נסו לנסח אחרת."
         else:
-            text = f"הסעיף הרלוונטי ביותר הוא {section_map()[hits[0]['section']].label}, {hits[0]['title']}. הנוסח מופיע למטה."
+            text = f"הסעיף הרלוונטי ביותר הוא {hits[0]['section'] if " לחוק" in hits[0]['section'] else section_map()[hits[0]['section']].label}, {hits[0]['title']}. הנוסח מופיע למטה."
         return {"answer": text, "sources": hits, "contract": mine, "steps": ctx.log, "brain": "כללים בלבד"}
 
 
