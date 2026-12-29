@@ -8,17 +8,17 @@
  "accuracy": 0.804,
  "macro_f1": 0.834,
  "f1": {
+  "fix": 0.96,
   "dep": 0.86,
   "period": 0.94,
-  "gen": 0.63,
+  "sub": 0.75,
+  "rent": 0.71,
+  "use": 0.86,
   "out": 0.75,
   "end": 0.71,
-  "use": 0.86,
-  "fix": 0.96,
-  "sub": 0.75,
+  "bills": 1.0,
   "entry": 1.0,
-  "rent": 0.71,
-  "bills": 1.0
+  "gen": 0.63
  },
  "majority": 0.268
 }
