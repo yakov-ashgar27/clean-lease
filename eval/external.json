@@ -1,1 +1,1 @@
-{"first": {"bad": 12, "found": 9, "good": 12, "false_alarms": 0}, "missed": [3, 9, 17], "source": "24 סעיפים שנכתבו ב־מודל שפה חיצוני"}
+{"first": {"bad": 12, "found": 9, "good": 12, "false_alarms": 0}, "missed": [3, 9, 17], "source": "24 סעיפים שנכתבו ב־מודל שפה חיצוני", "second": {"first": {"bad": 20, "found": 14, "good": 12, "false_alarms": 0}, "after_found": 20, "source": "32 סעיפים שנכתבו במודל שפה לפי נוסח החוק, לפני קריאת הכללים", "date": "2026-12-29"}}

@@ -220,6 +220,20 @@ def test_external_clauses():
     assert r["found"] == 12 and r["false_alarms"] == 0
 
 
+def test_second_clause_set():
+    sys.path.insert(0, str(ROOT / "eval"))
+    import run_external
+    r = run_external.summary(asyncio.run(run_external.run("external_law.json", brain=False)))
+    assert r == {"bad": 20, "found": 20, "good": 12, "false_alarms": 0}
+
+
+def test_fair_clauses_that_look_like_bad_ones():
+    sys.path.insert(0, str(ROOT / "eval"))
+    import run_external
+    rows = asyncio.run(run_external.run("lookalikes.json", brain=False))
+    assert [r["text"] for r in rows if r["got"]] == []
+
+
 def test_installed_app_updates_itself():
     c = TestClient(app)
     js = c.get("/sw.js")
