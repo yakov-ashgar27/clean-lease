@@ -17,13 +17,15 @@ def run(r, split, **kw):
 
 def main():
     base, raw = Retriever(), Retriever(stemming=False)
+    gen1 = Retriever("all")
+    gen1.weights = None                      # הטבלה הזו מתעדת את הדור הראשון. שאלות final שימשו אחר כך לאימון המדרג, ולכן הוא נמדד רק ב־run_holdout2.py
     exp = {
         "TF-IDF": (base, dict(mode="tfidf")), "BM25 בלי גזירה": (raw, dict(mode="bm25")), "BM25": (base, dict(mode="bm25")),
         "וקטורי (LSA)": (base, dict(mode="lsa")), "משולב BM25+LSA (RRF)": (base, dict(mode="hybrid")),
         "משולב + הרחבת שאילתה": (base, dict(mode="hybrid", expand=True)), "משולב + משוב רלוונטיות": (base, dict(mode="hybrid", prf=True)),
         "המערכת המלאה (+ דירוג מחדש)": (base, dict(mode="full", use_ngram=False)),
         "המערכת + הרחבת מסמך": (Retriever("expanded"), dict(mode="full", use_ngram=False)),
-        "המערכת הסופית (+ תלת־אות וחוקים נוספים)": (Retriever("all"), dict(mode="full")),
+        "הדור הראשון, מלא (+ תלת־אות וחוקים נוספים)": (gen1, dict(mode="full")),
         "BM25 + הרחבת מסמך": (Retriever("expanded"), dict(mode="bm25")), "וקטורי + הרחבת מסמך": (Retriever("expanded"), dict(mode="lsa")),
         "המלאה, chunk = סעיף שלם": (Retriever("section"), dict(mode="full", use_ngram=False)), "המלאה, chunk = 60 מילים": (Retriever("fixed"), dict(mode="full", use_ngram=False)),
     }

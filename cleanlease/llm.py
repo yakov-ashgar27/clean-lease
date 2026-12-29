@@ -13,6 +13,7 @@ import httpx
 
 from .checks import Finding, base, non_waivable
 from .corpus import by_structure, other_laws
+from .feedback import adjust
 
 PROVIDERS = [("GROQ_API_KEY", "Groq", "https://api.groq.com/openai/v1", "openai/gpt-oss-120b"),
              ("GEMINI_API_KEY", "Gemini", "https://generativelanguage.googleapis.com/v1beta/openai", "gemini-flash-latest"),
@@ -224,6 +225,9 @@ async def answer(brain, ctx, question, mine, facts, verified=None):
     law = {c.id: c for c in by_structure()} | other_laws()
     # האחזור הראשון הוא לפי השאלה המקורית ולפי סעיף החוזה הקרוב אליה, כדי שניסוח מחדש של המודל לא יאבד את המקור
     first = (await ctx.call("search_law", query=question, k=5))["hits"]
+    first, note = adjust(question, first, getattr(ctx, "marks", []), law)
+    if note:
+        ctx.log.append({"type": "think", "text": note})
     if mine:
         ids = {h["id"] for h in first}
         first += [h for h in (await ctx.call("search_law", query=mine[0]["text"], k=3))["hits"] if h["id"] not in ids]

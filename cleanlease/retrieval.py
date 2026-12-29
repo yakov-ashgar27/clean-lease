@@ -149,7 +149,7 @@ class Index:
         return self.word_docs
 
     def maxsim(self, q):
-        """לכל מונח בשאלה, המילה הכי קרובה אליו במשמעות בקטע. כך "בויילר" פוגש את "דוד" גם בלי מילון נרדפות."""
+        """לכל מונח בשאלה, המילה הכי קרובה אליו במשמעות בקטע. כך "משכיר" פוגש את "שוכר" ו"חשמל" את "גז", גם בלי מילון נרדפות."""
         from .semantic import SMOOTH, unit, words
         w, soft = words(), self._dense_docs()[2]
         rows = [w.row[t] for t in q if t in w.row]

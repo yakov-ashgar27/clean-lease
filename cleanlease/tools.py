@@ -42,7 +42,7 @@ def _get(url, params, ttl=12 * 3600):
 def search_law(query: str, k: int = 6, feedback: bool = False, clause: bool = False) -> dict:
     """אחזור מתוך חוק השכירות והשאילה (RAG). מחזיר את הקטעים הרלוונטיים ביותר עם מספר הסעיף והנוסח המלא."""
     query, k = query[:1500], max(1, min(k, 10))
-    r = search_clause(query, k, prf=feedback) if clause else law_index().search(query, k=k, prf=feedback, spell=True)
+    r = search_clause(query, k, prf=feedback) if clause else law_index().search(query, k=k, prf=feedback)
     return {"ok": True, **r}
 
 

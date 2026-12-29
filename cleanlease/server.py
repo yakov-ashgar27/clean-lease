@@ -6,6 +6,7 @@ import re
 import time
 from collections import defaultdict, deque
 from datetime import date
+from functools import lru_cache
 from pathlib import Path
 from typing import Literal
 
@@ -15,11 +16,15 @@ from fastapi.responses import FileResponse, Response, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
-from . import agent, llm, report
+from . import agent, feedback, llm, report
+from .atlas import atlas
+from .boolean import Positional
 from .contract import read_file
 from .corpus import SOURCE_URL, sections
 from .evaluation import metrics, section_ranking
 from .retrieval import order
+from .semantic import words
+from .spell import speller
 from .text import grams, tokens
 from .tools import law_index
 
@@ -59,9 +64,16 @@ class Contract(BaseModel):
     text: str = Field(min_length=20, max_length=60_000)
 
 
+class Mark(BaseModel):
+    q: str = Field(max_length=500)
+    id: str = Field(max_length=60)
+    good: bool
+
+
 class Question(BaseModel):
     question: str = Field(min_length=2, max_length=500)
     contract: str = Field("", max_length=60_000)
+    marks: list[Mark] = Field([], max_length=40)
 
 
 @app.get("/api/health")
@@ -171,7 +183,17 @@ async def report_pdf(r: Report):
 
 @app.post("/api/ask")
 async def ask(q: Question):
-    return await agent.ask(q.question, q.contract)
+    r = await agent.ask(q.question, q.contract, marks=[m.model_dump() for m in q.marks])
+    ix = law_index().index
+    r["similar"] = feedback.similar(ix, r["sources"][0]["section"]) if r["sources"] else []
+    r["suggest"] = suggest(q.question)
+    return r
+
+
+def suggest(text):
+    """הצעה בסגנון "האם התכוונת". לא מתקנים לבד: במדידה, תיקון אוטומטי לא שיפר, כי המנוע עמיד לשגיאות."""
+    fixed, fixes = speller().correct(text)
+    return {"text": fixed, "fixes": fixes} if fixes else None
 
 
 @app.get("/api/lab")
@@ -188,10 +210,53 @@ def lab(q: str, k1: float = 1.4, b: float = 0.6):
     terms = [{"term": t, "weight": round(w, 2), "df": len(ix.postings.get(t, ())), "idf": round(ix.idf(t), 2), "added": t in added,
               "postings": [[ix.chunks[i].id, f] for i, f in sorted(ix.postings.get(t, {}).items(), key=lambda x: -x[1])[:8]]} for t, w in full.items()]
     models = {}
-    for m in ("tfidf", "bm25", "lsa", "ngram", "full"):
+    for m in ("full", "bm25", "tfidf", "ql", "lsa", "dense", "ngram"):
         models[m] = r.search(q, k=6, mode=m, trace=True, k1=k1, b=b)["hits"]
     _, fb = r.feedback(full, order(ix.bm25(full)))
-    return {"terms": terms, "added": added, "feedback": fb, "models": models, "tokens": tokens(q), "grams": grams(q)[:12], "params": {"k1": k1, "b": b}, "index": {"chunks": ix.n, "vocab": len(ix.vocab), "avg_len": round(ix.avg, 1)}}
+    near = {t: words().near(t, 5) for t in list(base)[:6]}
+    return {"suggest": suggest(q), "near": near, "weights": r.weights, "terms": terms, "added": added, "feedback": fb, "models": models, "tokens": tokens(q), "grams": grams(q)[:12], "params": {"k1": k1, "b": b}, "index": {"chunks": ix.n, "vocab": len(ix.vocab), "avg_len": round(ix.avg, 1)}}
+
+
+@lru_cache
+def positions():
+    return Positional(law_index().index.chunks)
+
+
+@app.get("/api/boolean")
+def boolean(q: str):
+    """אחזור בוליאני: קבוצת הקטעים שמקיימים את הביטוי, בלי דירוג."""
+    if not 1 <= len(q) <= 200:
+        raise HTTPException(422, "ביטוי של עד 200 תווים")
+    try:
+        hits, steps = positions().search(q)
+    except (ValueError, RecursionError) as e:
+        raise HTTPException(422, str(e) if isinstance(e, ValueError) else "הביטוי מורכב מדי") from e
+    cs = law_index().index.chunks
+    return {"steps": steps, "total": len(cs), "hits": [{"id": cs[i].id, "title": cs[i].title, "text": cs[i].text} for i in sorted(hits)]}
+
+
+@app.get("/api/word")
+def word(w: str):
+    """מילה אחת: השכנות שלה במרחב ה־Word2Vec, והצעת תיקון אם היא לא מוכרת."""
+    t = tokens(w[:40], stop=False)
+    return {"near": words().near(t[0], 8) if t else [], "fix": speller().fix(w.strip()[:40])}
+
+
+@app.get("/api/atlas")
+def law_map():
+    return atlas()
+
+
+class Refine(BaseModel):
+    q: str = Field(min_length=2, max_length=300)
+    good: list[str] = Field([], max_length=20)
+    bad: list[str] = Field([], max_length=20)
+
+
+@app.post("/api/refine")
+def refine(r: Refine):
+    """משוב רלוונטיות מפורש (Rocchio)."""
+    return feedback.refine(law_index(), r.q, r.good, r.bad)
 
 
 class Judged(BaseModel):
@@ -208,9 +273,10 @@ def judge(j: Judged):
 @app.get("/api/eval")
 def evaluation():
     out = {}
-    for name in ("retrieval", "agent", "history", "external", "leases", "holdout_results"):
+    for name in ("retrieval", "agent", "history", "external", "leases", "holdout_results", "holdout2_results", "topics_results"):
         p = ROOT / "eval" / f"{name}.json"
         out[name] = json.loads(p.read_text("utf-8")) if p.exists() else None
+    out["ranker"] = json.loads((ROOT / "models" / "ranker.json").read_text("utf-8"))
     return out
 
 

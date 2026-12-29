@@ -1,0 +1,16 @@
+name: Law watch
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "17 5 * * 0"
+permissions:
+  contents: read
+jobs:
+  watch:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.13" }
+      - run: pip install httpx numpy
+      - run: python scripts/law_watch.py | tee -a "$GITHUB_STEP_SUMMARY"
