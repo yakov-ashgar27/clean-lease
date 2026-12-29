@@ -219,12 +219,19 @@ def _review_answer(text, law, seen, verified, main):
     return ""
 
 
+def together(hits, k=5, near=0.45):
+    """חמשת הראשונים, ועוד סעיפים קטנים מאותו סעיף חוק שדורגו קרוב אחריהם. בשאלה כפולה הסעיף שעונה על החצי השני
+    עלול להידחק: 25יב(ב) עוסק במשכיר ו־25יב(ג) בשוכר, ובלי שניהם המודל מייחס לאחד את הכלל של השני."""
+    top = {h["section"] for h in hits[:k]}
+    return hits[:k] + [h for h in hits[k:] if h["section"] in top and h["score"] >= near]
+
+
 async def answer(brain, ctx, question, mine, facts, verified=None):
     """verified: ממצאים שמנוע הכללים כבר אימת על סעיפי החוזה הקרובים לשאלה, לפי מספר הסעיף."""
     verified = verified or {}
     law = {c.id: c for c in by_structure()} | other_laws()
     # האחזור הראשון הוא לפי השאלה המקורית ולפי סעיף החוזה הקרוב אליה, כדי שניסוח מחדש של המודל לא יאבד את המקור
-    first = (await ctx.call("search_law", query=question, k=5))["hits"]
+    first = together((await ctx.call("search_law", query=question, k=10))["hits"])
     first, note = adjust(question, first, getattr(ctx, "marks", []), law)
     if note:
         ctx.log.append({"type": "think", "text": note})

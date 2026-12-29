@@ -8,6 +8,7 @@ from .classify import TOPICS, absent, topics_of
 from .checks import CHECKS, GENERAL, Finding, base, non_waivable, days_in
 from .contract import Clause, as_chunks, canonical, extract_facts, split_clauses
 from .corpus import by_structure, other_laws, section_map
+from .doctype import inspect
 from .feedback import adjust
 from .mcp_server import ToolBox
 from .retrieval import Retriever
@@ -136,16 +137,22 @@ async def deadlines(ctx):
     return sorted(out, key=lambda x: x["date"])
 
 
-async def analyze(text: str, today: date | None = None, mode: str = "full", use_critic: bool = True, brain=None):
+async def analyze(text: str, today: date | None = None, mode: str = "full", use_critic: bool = True, brain=None, force: bool = False):
     """גנרטור של אירועים, כדי שהאפליקציה תציג את מהלך הסוכן בזמן אמת."""
+    doc = inspect(text)
+    if not doc["lease"] and not force:                            # עוצרים לפני האחזור ולפני מודל השפה
+        yield {"type": "error", "code": "not_lease", "message": doc["message"]}
+        return
     clauses = split_clauses(text)[:MAX_CLAUSES]
     if len(clauses) < 2 or sum(len(c.text) for c in clauses) < 120:
         yield {"type": "error", "message": "לא מצאתי כאן חוזה. נסו קובץ אחר או תמונה ברורה יותר."}
         return
     facts = extract_facts([Clause(c.id, c.label, canonical(c.text)) for c in clauses])
     applies, reason = applicability(facts)
+    if not doc["lease"]:
+        applies, reason = False, "המסמך לא זוהה כחוזה שכירות ונבדק לבקשתכם. אין להסתמך על התוצאה, גם אם לא נמצאו בה בעיות."
     brain = brain if brain is not None else llm.from_env()
-    yield {"type": "start", "clauses": [c.__dict__ for c in clauses], "facts": facts.as_dict(), "applies": applies, "reason": reason,
+    yield {"type": "start", "clauses": [c.__dict__ for c in clauses], "facts": facts.as_dict(), "applies": applies, "reason": reason, "lease": doc["lease"],
            "brain": brain.name if brain else "כללים בלבד"}
     findings, evidence_by_clause = [], {}
     async with ToolBox() as tools:

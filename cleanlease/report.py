@@ -39,7 +39,7 @@ def html(r) -> str:
     real = [x for x in r.findings if x.level != "info" and x.by != "מודל שפה"]
     notes = [x for x in r.findings if x not in real]
     n = {lv: sum(x.level == lv for x in real) for lv in ("void", "attention")}
-    head = "עוד לא חותמים" if n["void"] else "כמעט אפשר לחתום" if n["attention"] else "לא נמצאו בעיות בחוזה"
+    head = "עוד לא חותמים" if n["void"] else "כמעט אפשר לחתום" if n["attention"] else "המסמך לא זוהה כחוזה שכירות" if r.reason.startswith("המסמך לא זוהה") else "לא נמצאו בעיות בחוזה"
     sub = "יש בחוזה סעיפים שמנוגדים לחוק. כדאי לתקן אותם לפני החתימה." if n["void"] else "כדאי לתקן כמה סעיפים לפני החתימה." if n["attention"] else "ייתכן שיש סעיפים שהמערכת לא מכירה, ולכן כדאי לקרוא שוב לפני החתימה."
     facts = []
     if f.rent:

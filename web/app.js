@@ -53,12 +53,18 @@ function idle() {
 
 /* ---- בדיקת חוזה ---- */
 const say = m => $("#msg").textContent = m || "";
+function refuse(m, photo, go) {
+  $("#msg").innerHTML = `<span class="stop"><b>זה לא חוזה שכירות</b>${esc(m)}${photo ? " אם צילמתם חוזה שכירות, ייתכן שהצילום לא ברור. נסו לצלם שוב, מקרוב ובאור טוב." : ""} <button type="button" class="link">זה כן חוזה שכירות, לבדוק בכל זאת</button></span>`;
+  $("#msg button").onclick = go; $("#msg").scrollIntoView({ block: "center" });
+}
 async function take(f) {
   if (!f) return;
   const t = $("#fl"), old = t.textContent; say(""); t.textContent = "קורא את הקובץ…";
   try {
     const fd = new FormData(); fd.append("file", f);
-    const r = await (await api("/api/extract", { method: "POST", body: fd })).json(); $("#text").value = r.text;
+    const r = await (await api("/api/extract", { method: "POST", body: fd })).json();
+    if (r.lease === false) { $("#text").value = ""; return refuse(r.message, f.type.startsWith("image/"), () => { $("#text").value = r.text; analyze(true); }); }
+    $("#text").value = r.text;
     if (f.type.startsWith("image/")) say("הטקסט נקרא מהתמונה. כדאי לעבור עליו ולתקן טעויות לפני הבדיקה. " + r.warning);
     else return analyze();
     $("#text").rows = 14; $("#text").scrollIntoView({ block: "center" });
@@ -71,7 +77,7 @@ drop.ondrop = e => { e.preventDefault(); drop.classList.remove("over"); take(e.d
 $$("[data-sample]").forEach(b => b.onclick = async () => { try { $("#text").value = await (await api(`samples/${b.dataset.sample}.txt`)).text(); analyze(); } catch (x) { say(x.message); } });
 $("#form").onsubmit = e => { e.preventDefault(); analyze(); };
 
-async function analyze() {
+async function analyze(force) {
   if (busy) return;
   const text = $("#text").value.trim();
   if (text.length < 20) return say("צריך להעלות חוזה או להדביק טקסט.");
@@ -80,7 +86,7 @@ async function analyze() {
   words("הסוכן עובר מחלון לחלון", "קורא את החוזה…"); scrollTo(0, 0); $("#words h1").focus({ preventScroll: true });
   const st = { steps: {}, llm: null, critic: null };
   try {
-    const r = await post("/api/analyze", { text }), rd = r.body.getReader(), dec = new TextDecoder(); let buf = "";
+    const r = await post("/api/analyze", { text, force: force === true }), rd = r.body.getReader(), dec = new TextDecoder(); let buf = "";
     for (; ;) {
       const { done, value } = await rd.read(); if (done) break;
       buf += dec.decode(value, { stream: true }); const lines = buf.split("\n"); buf = lines.pop();
@@ -88,13 +94,13 @@ async function analyze() {
     }
     if (!st.done) throw new Error("הבדיקה נקטעה. נסו שוב.");
     last = st; await keep(text, st); report(st);
-  } catch (x) { idle(); say(x.message); $("#msg").scrollIntoView({ block: "center" }); }
+  } catch (x) { idle(); if (x.code === "not_lease") refuse(x.message, false, () => analyze(true)); else say(x.message); $("#msg").scrollIntoView({ block: "center" }); }
   busy = false;
 }
 const light = (id, cls) => { const w = $(`.win[data-c="${id}"]`); if (w) w.className = "win open " + cls; };
 async function onEvent(e, st) {
   const now = t => { if ($("#now")) $("#now").textContent = t; };
-  if (e.type === "error") throw new Error(e.message);
+  if (e.type === "error") throw Object.assign(new Error(e.message), { code: e.code });
   if (e.type === "start") { st.start = e; st.lab = Object.fromEntries(e.clauses.map(c => [c.id, c.label || ""])); house(e.clauses, true); now(`נמצאו ${e.clauses.length} סעיפים`); if (!calm) await sleep(500); }
   if (e.type === "skip") light(e.clause, "ok");
   if (e.type === "clause") {
@@ -125,7 +131,7 @@ function report(st, tab) {
   const level = id => ["void", "attention"].find(l => (by[id] || []).some(f => f.level === l)) || "ok";
   const clean = st.start.clauses.filter(c => level(c.id) === "ok").length;
   st.start.clauses.forEach(c => light(c.id, level(c.id)));
-  words(v ? "עוד לא חותמים" : a ? "כמעט אפשר לחתום" : "לא נמצאו בעיות בחוזה", (v ? "יש סעיפים שמנוגדים לחוק. לחצו על חלון כדי לראות מה כתוב בו." : a ? "כדאי לתקן כמה סעיפים לפני החתימה." : "ייתכן שיש סעיפים שהמערכת לא מכירה, אז קראו שוב לפני החתימה.") + (ai ? ` מודל השפה הוסיף ${ai === 1 ? "הערה אחת" : ai + " הערות"} שכדאי לבדוק.` : ""),
+  words(v ? "עוד לא חותמים" : a ? "כמעט אפשר לחתום" : st.start.lease === false ? "המסמך לא זוהה כחוזה שכירות" : "לא נמצאו בעיות בחוזה", (v ? "יש סעיפים שמנוגדים לחוק. לחצו על חלון כדי לראות מה כתוב בו." : a ? "כדאי לתקן כמה סעיפים לפני החתימה." : "ייתכן שיש סעיפים שהמערכת לא מכירה, אז קראו שוב לפני החתימה.") + (ai ? ` מודל השפה הוסיף ${ai === 1 ? "הערה אחת" : ai + " הערות"} שכדאי לבדוק.` : ""),
     `<ul class="count"><li class="void"><b>${v}</b>מנוגדים לחוק</li><li class="attention"><b>${a}</b>כדאי לתקן</li><li class="ok"><b>${clean}</b>בלי הערות</li></ul>`);
   const S = d.summary, T = [["sum", "סיכום"], ["issues", `ממצאים (${d.findings.length})`], ["doc", "החוזה המלא"], ...(d.deadlines.length ? [["dates", "תאריכים"]] : []), ...(d.message ? [["letter", "הודעה למשכיר"]] : [])];
   $("#report").innerHTML = `<div class="pdf noprint"><div><b>${esc(st.title || S.title)}</b><span>${st.kept ? "נשמר תחת «החוזים שלי», במכשיר הזה" : "הבדיקה לא נשמרה"}</span></div><button class="btn" id="pdf">הורדת דוח PDF</button></div><div class="tabs" role="tablist">${T.map(([k, t]) => `<button role="tab" id="t-${k}" aria-controls="p-${k}">${t}</button>`).join("")}</div>

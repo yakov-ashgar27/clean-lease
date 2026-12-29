@@ -21,6 +21,7 @@ from .atlas import atlas
 from .boolean import Positional
 from .contract import read_file
 from .corpus import SOURCE_URL, sections
+from .doctype import inspect
 from .evaluation import metrics, section_ranking
 from .retrieval import order
 from .semantic import words
@@ -62,6 +63,7 @@ async def guard(request: Request, call_next):
 
 class Contract(BaseModel):
     text: str = Field(min_length=20, max_length=60_000)
+    force: bool = False                                            # המשתמש אישר שזה חוזה שכירות למרות שלא זוהה כך
 
 
 class Mark(BaseModel):
@@ -96,14 +98,15 @@ async def extract(file: UploadFile):
     if len(text) < 60:
         raise HTTPException(422, "כמעט לא נמצא טקסט בקובץ. נסו לצלם מקרוב, ישר ובאור טוב.")
     lost = len(re.findall(r"(?m)^0+ (?=[א-ת])", text))
-    return {"text": text[:60_000], "warning": f"ב־{lost} שורות נראה שמספר לא נקרא במלואו (מופיע 0). תקנו לפני הבדיקה." if lost else ""}
+    doc = inspect(text)
+    return {"text": text[:60_000], "lease": doc["lease"], "message": doc["message"], "warning": f"ב־{lost} שורות נראה שמספר לא נקרא במלואו (מופיע 0). תקנו לפני הבדיקה." if lost else ""}
 
 
 @app.post("/api/analyze")
 async def analyze(c: Contract):
     async def stream():
         try:
-            async for e in agent.analyze(c.text):
+            async for e in agent.analyze(c.text, force=c.force):
                 yield json.dumps(e, ensure_ascii=False, default=str) + "\n"
         except Exception:
             app.state.last_error = True

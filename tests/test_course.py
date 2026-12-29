@@ -135,3 +135,11 @@ def test_law_change_is_detected():
     full = " ".join(s.body for s in law_watch.sections())
     assert law_watch.changed(full) == []
     assert law_watch.changed(full.replace(law_watch.sections()[5].body, ""))
+
+
+def test_double_question_keeps_both_sides_of_the_option():
+    """שאלה שנשאלה בקול: פיקדון ואופציה יחד. בלי 25יב(ג) המודל ענה שהמועד של השוכר הוא רק תנאי חוזי."""
+    from cleanlease.llm import together
+    from cleanlease.tools import search_law
+    hits = search_law("הייתי רוצה לבדוק כמה פיקדון מותר לבקש מתי היא צריכה צריך להודיע על האופציה", 10)["hits"]
+    assert {"25י(ב)", "25יב(ב)", "25יב(ג)"} <= {h["id"] for h in together(hits)}
