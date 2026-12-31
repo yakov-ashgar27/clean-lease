@@ -1,5 +1,5 @@
 # מגיש: יעקב א.
-"""מדידה על סעיפים שלא נכתבו על ידי מפתחי המערכת (eval/external_gpt.json). כל סעיף נבדק בחוזה נפרד."""
+"""מדידה על סעיפים שלא נכתבו על ידי מפתחי המערכת (eval/external_model.json). כל סעיף נבדק בחוזה נפרד."""
 import asyncio
 import json
 import sys
@@ -17,7 +17,7 @@ BASE = """חוזה שכירות לדירת מגורים
 4. """
 
 
-async def run(path="external_gpt.json", mode="full", brain=None):
+async def run(path="external_model.json", mode="full", brain=None):
     out = []
     for c in json.loads(Path(__file__).with_name(path).read_text("utf-8"))["clauses"]:
         async for e in analyze(BASE + c["text"], mode=mode, brain=brain):
