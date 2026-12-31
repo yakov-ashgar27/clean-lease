@@ -1,4 +1,4 @@
-# מגיש: יעקב א.
+# מגיש: יעקב אשגר
 import asyncio
 import json
 import sys

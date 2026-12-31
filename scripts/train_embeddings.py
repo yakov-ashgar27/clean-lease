@@ -1,4 +1,4 @@
-# מגיש: יעקב א.
+# מגיש: יעקב אשגר
 """אימון Word2Vec בעברית (skip-gram עם דגימה שלילית) ובניית מילון תדירויות לתיקון כתיב.
 
 הרצה חד־פעמית, מחוץ לשרת:   pip install gensim && python scripts/train_embeddings.py DIR

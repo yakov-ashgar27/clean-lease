@@ -1,4 +1,4 @@
-# מגיש: יעקב א.
+# מגיש: יעקב אשגר
 name: Law watch
 on:
   workflow_dispatch:

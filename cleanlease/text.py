@@ -1,4 +1,4 @@
-# מגיש: יעקב א.
+# מגיש: יעקב אשגר
 """עיבוד טקסט בעברית: נרמול, פיצול למילים (tokenization), מילות עצירה וגזירה קלה (light stemming)."""
 import re
 import unicodedata

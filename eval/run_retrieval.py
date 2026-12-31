@@ -1,4 +1,4 @@
-# מגיש: יעקב א.
+# מגיש: יעקב אשגר
 """הערכת מנוע האחזור: מודלי דירוג, ablation ושיטות chunking. שומר ל־eval/retrieval.json."""
 import json
 import sys

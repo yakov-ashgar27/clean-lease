@@ -1,4 +1,4 @@
-# מגיש: יעקב א.
+# מגיש: יעקב אשגר
 """האינדקס השמור בתיקייה index/ זהה למה שהמנוע בונה מהמאגר, וקובצי הקוד כוללים את שם המגיש."""
 import json
 import subprocess
@@ -23,10 +23,10 @@ def test_saved_index_matches_the_engine():
 
 def test_every_code_file_names_the_author():
     files = [p for p in subprocess.run(["git", "ls-files", "-z", "*.py", "*.js"], capture_output=True, text=True).stdout.split("\0") if p]
-    assert files and [f for f in files if "יעקב א." not in Path(f).read_text("utf-8").split("\n", 1)[0]] == []
+    assert files and [f for f in files if "יעקב אשגר" not in Path(f).read_text("utf-8").split("\n", 1)[0]] == []
 
 
 def test_notebook_names_the_author_and_type():
     nb = json.loads(Path("clean_lease.ipynb").read_text("utf-8"))
     first = "".join(nb["cells"][0]["source"])
-    assert "יעקב א." in first and "Agentic RAG" in first
+    assert "יעקב אשגר" in first and "Agentic RAG" in first
