@@ -1,3 +1,4 @@
+// מגיש: יעקב א.
 "use strict";
 const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -426,6 +427,7 @@ async function evaluation() {
   <h2>עקומת דיוק־כיסוי</h2><p class="lead">ממוצע על אותן ${hold.all.n} שאלות. ככל שהקו גבוה יותר, יש פחות רעש ברשימת התוצאות.</p>${prCurve([["המערכת", hn["המנוע החדש"].curve, "#067d5f"], ["BM25 בלבד", hn["BM25 בלבד"].curve, "#c2600a"]])}
   <h2>חיפוש טוב יותר, סוכן טוב יותר</h2><p class="lead">אותו סוכן ואותן בדיקות על ${f.planted} סעיפים ששתלנו ב־30 חוזים, עם מנוע אחזור אחר בכל פעם.</p><div class="card bars">${Object.entries(A).map(([n, x]) => `<div class="${n === "המערכת המלאה" ? "sys" : ""}"><span>${esc(n)}<b>${pc(x.recall)}%</b></span><div class="meter"><i style="width:${x.recall * 100}%"></i></div></div>`).join("")}</div>
   <p class="note">את הסעיפים האלה כתבנו בעצמנו, ולכן ${pc(f.recall)}% הוא מספר אופטימי. לפני שהרחבנו את הכללים זוהו רק ${pc(r.history.final_before)}%. במבחן העצמאי ההבדל בין המנועים קטן יותר.</p>
+  <h2>הקוד רץ, צעד אחר צעד</h2><p class="note">מחברת Jupyter מראה את האינדקסים, את ההשוואה בין המנועים ואת החלטות הסוכן, עם קידוד, מסד וקטורי ומודל שפה שרצים מקומית. <a href="https://github.com/yakov-ashgar27/clean-lease/blob/main/clean_lease.ipynb" target="_blank" rel="noopener">המחברת</a> · <a href="https://github.com/yakov-ashgar27/clean-lease/tree/main/index" target="_blank" rel="noopener">הנתונים המאונדקסים</a></p>
   <h2>מה תורם כל רכיב?</h2><p class="lead">הדור הראשון, 20 שאלות יומיומיות שתויגו ידנית. P הוא דיוק ו־R הוא כיסוי.</p>${table(["שיטה", ...keys], Object.entries(R).map(([n, m]) => [esc(n), ...keys.map(k => m[k].toFixed(2))]), j => Object.keys(R)[j] === sys ? "sys" : "")}`;
 }
 

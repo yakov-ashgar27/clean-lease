@@ -1,0 +1,9 @@
+{
+ "chunks": 63,
+ "terms": 775,
+ "trigrams": 1871,
+ "tokens": 2745,
+ "avg_length": 43.57,
+ "k1": 1.4,
+ "b": 0.6
+}

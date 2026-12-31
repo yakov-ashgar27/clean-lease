@@ -1,3 +1,4 @@
+# מגיש: יעקב א.
 """הכלים שהסוכן יכול להפעיל. search_law הוא ה־RAG; cpi_linkage ו־date_info פונים ל־API חיצוניים אמיתיים."""
 import json
 import time

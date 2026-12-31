@@ -1,3 +1,4 @@
+# מגיש: יעקב א.
 """טעינת החוק וחיתוכו לקטעים (chunking) בשלוש שיטות, כדי שאפשר יהיה להשוות ביניהן."""
 import re
 from dataclasses import dataclass, field

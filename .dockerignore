@@ -1,4 +1,6 @@
 .git
 __pycache__
 tests
+index
+clean_lease.ipynb
 .env

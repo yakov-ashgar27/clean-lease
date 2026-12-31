@@ -115,16 +115,33 @@ python scripts/train_ranker.py            # אימון המדרג מחדש (דו
 
 מודל שפה אינו חובה. עם `GROQ_API_KEY` או `GEMINI_API_KEY` (או `LLM_API_KEY`, `LLM_BASE_URL` ו־`LLM_MODEL`, למשל Ollama מקומי) הסוכן מחפש גם ממצאים שהכללים פספסו, ועונה על שאלות חופשיות. גם הממצאים של המודל עוברים דרך המבקר.
 
+## המחברת והמודלים המקומיים
+
+[![Open in Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/yakov-ashgar27/clean-lease/blob/main/clean_lease.ipynb)
+
+[`clean_lease.ipynb`](clean_lease.ipynb) מריצה את הפרויקט מהאינדוקס ועד בדיקת חוזה. הקידוד (`bge-m3`), המסד הווקטורי (Chroma) והמודל שעונה (`gemma3:4b`) רצים מקומית דרך [Ollama](https://ollama.com). ב־Colab הכול מותקן לבד. על מחשב אישי:
+
+```bash
+pip install -r requirements.txt chromadb jupyter pandas matplotlib
+ollama pull bge-m3 && ollama pull gemma3:4b
+jupyter notebook clean_lease.ipynb
+python scripts/build_index.py            # בונה מחדש את index/
+```
+
+האפליקציה החיה לא משתמשת במודלים האלה, כי הם לא נכנסים לזיכרון של השרת החינמי. שם המקודד הוא Word2Vec שאומן לפרויקט, ומודל השפה חיצוני (Groq).
+
 ## מבנה הפרויקט
 
 | תיקייה | מה יש בה |
 |---|---|
 | `cleanlease/` | המנוע (`retrieval.py`, `semantic.py`, `text.py`, `corpus.py` והקבצים שבטבלה למעלה), הסוכן (`agent.py`, `checks.py`, `llm.py`), הכלים ושרת ה־MCP, הסיכום והדוח (`summary.py`, `report.py`) והשרת (`server.py`) |
+| `clean_lease.ipynb` | מחברת ההגשה: כל השלבים, מהאינדוקס ועד בדיקת חוזה |
+| `index/` | הנתונים המאונדקסים: קטעים, אינדקס הפוך ומיקומי, תלת־אות, וקטורים ומסד Chroma |
 | `models/` | וקטורי Word2Vec, מטריצת הכוונון, משקלי המדרג ומילון השכיחויות |
 | `scripts/` | אימון המודלים, ומעקב שבועי אחר שינויים בחוק |
 | `corpus/` | נוסח החוק, תיאורים יומיומיים ומילון נרדפות |
 | `eval/` | סטי השאלות, החוזים, סקריפטי המדידה והתוצאות |
-| `tests/` | 91 בדיקות אוטומטיות |
+| `tests/` | 94 בדיקות אוטומטיות |
 | `web/` | האפליקציה, כולל 8 חוזים לדוגמה בלי פרטים אישיים |
 | `docs/` | מדריך להצגה ולהגנה |
 

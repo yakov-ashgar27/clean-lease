@@ -1,3 +1,4 @@
+# מגיש: יעקב א.
 """הסיכום ודוח ה־PDF."""
 import io
 import json

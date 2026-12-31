@@ -1,3 +1,4 @@
+# מגיש: יעקב א.
 """מדידה על סעיפים שלא נכתבו על ידי מפתחי המערכת (eval/external_gpt.json). כל סעיף נבדק בחוזה נפרד."""
 import asyncio
 import json

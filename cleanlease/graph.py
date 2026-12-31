@@ -1,3 +1,4 @@
+# מגיש: יעקב א.
 """ניתוח קישורים: סעיף שמפנה לסעיף אחר הוא קישור, ו־PageRank מודד אילו סעיפים מרכזיים בחוק."""
 import re
 from functools import lru_cache
