@@ -119,7 +119,7 @@ python scripts/train_ranker.py            # אימון המדרג מחדש (דו
 
 [![Open in Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/yakov-ashgar27/clean-lease/blob/main/clean_lease.ipynb)
 
-[`clean_lease.ipynb`](clean_lease.ipynb) מריצה את הפרויקט מהאינדוקס ועד בדיקת חוזה. הקידוד (`bge-m3`), המסד הווקטורי (Chroma) והמודל שעונה (`gemma3:4b`) רצים מקומית דרך [Ollama](https://ollama.com). ב־Colab הכול מותקן לבד. על מחשב אישי:
+[`clean_lease.ipynb`](clean_lease.ipynb) מריצה את הפרויקט מהאינדוקס ועד בדיקת חוזה. הקידוד (`bge-m3`), המסד הווקטורי (Chroma) והמודל שעונה (`gemma3:4b`) רצים מקומית דרך [Ollama](https://ollama.com). הפלט השמור הוא מהרצה מלאה ב־31.12.2026. ב־Colab הכול מותקן לבד. על מחשב אישי:
 
 ```bash
 pip install -r requirements.txt chromadb jupyter pandas matplotlib
@@ -127,6 +127,16 @@ ollama pull bge-m3 && ollama pull gemma3:4b
 jupyter notebook clean_lease.ipynb
 python scripts/build_index.py            # בונה מחדש את index/
 ```
+
+על 30 השאלות של המבחן הקפוא השני:
+
+| מנוע | P@1 | R@5 | MAP |
+|---|---|---|---|
+| המנוע המשולב (האפליקציה) | 0.57 | 0.69 | 0.60 |
+| `bge-m3` מקומי בלבד | 0.53 | 0.67 | 0.56 |
+| שניהם יחד (RRF) | 0.67 | 0.74 | 0.63 |
+
+הסט קטן, ולכן ההפרש בין השורות אינו מובהק. `gemma3:4b` בחר את הכלי הנכון ב־15 מתוך 15 שאלות שכתבנו.
 
 האפליקציה החיה לא משתמשת במודלים האלה, כי הם לא נכנסים לזיכרון של השרת החינמי. שם המקודד הוא Word2Vec שאומן לפרויקט, ומודל השפה חיצוני (Groq).
 
